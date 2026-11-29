@@ -1072,15 +1072,19 @@ export default function App() {
       if (statusData.pump_mode) {
         applyParsedPumpSettings(statusData.pump_mode, statusData.pump_cycle_minutes, true);
       }
-      prevDbFeedNowRef.current = false;
+      prevDbFeedNowRef.current = Boolean(statusData.feed_now_command);
       if (statusData.feed_now_command) {
-        // Limpa eventual flag residual no banco para não travar a tela em "Alimentando..." ao abrir o site
+        const updatedMs = statusData.updated_at ? new Date(statusData.updated_at).getTime() : 0;
+        const isStaleFeedCommand = !updatedMs || Date.now() - updatedMs > 20000;
         setFeedNowCommand(false);
-        supabase
-          .from('aquarium_status')
-          .update({ feed_now_command: false })
-          .ilike('device_username', escapeIlike(activeDeviceUsername))
-          .then(() => {}, () => {});
+        if (isStaleFeedCommand) {
+          // Limpa apenas flag antiga presa no banco, preservando comandos recentes ainda aguardando leitura do ESP32
+          supabase
+            .from('aquarium_status')
+            .update({ feed_now_command: false })
+            .ilike('device_username', escapeIlike(activeDeviceUsername))
+            .then(() => {}, () => {});
+        }
       } else {
         setFeedNowCommand(false);
       }

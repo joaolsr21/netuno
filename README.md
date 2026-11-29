@@ -24,7 +24,7 @@
 | Sensor Ultrassônico `HC-SR04` | `GPIO 5` (TRIG), `GPIO 18` (ECHO) |
 | Sensor de Temperatura `DS18B20` | `GPIO 15` (OneWire) |
 | Bomba de Oxigênio (Relé) | `GPIO 23` |
-| Motor de Passo `28BYJ-48` (`ULN2003`) | `GPIO 12` (IN1), `GPIO 13` (IN2), `GPIO 14` (IN3), `GPIO 27` (IN4) |
+| Motor de Passo `28BYJ-48` (`ULN2003`) | `GPIO 13` (IN1), `GPIO 12` (IN2), `GPIO 14` (IN3), `GPIO 27` (IN4) |
 
 ---
 
@@ -33,7 +33,6 @@
 ```text
 netuno/
 ├── netuno_esp32/netuno_esp32.ino  # Firmware principal do ESP32
-├── alimentador/alimentador.ino    # Sketch isolado de teste do alimentador
 ├── supabase/schema.sql            # Tabelas, políticas RLS e Realtime
 └── src/                           # Painel Web (React + Vite + Tailwind CSS)
 ```

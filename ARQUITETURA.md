@@ -14,14 +14,12 @@ Este documento registra todas as decisões de arquitetura, fluxos de comunicaç�
 
 ---
 
-## 2. Identidade Visual & Paleta de Cores ("Oceano Profundo")
+## 2. Identidade Visual & Paleta de Cores
 
-Inspirada na logo oficial do **Netuno** (carpas em estilo xilogravura/porcelana sobre fundo azul cobalto):
-
-* **Azul Cobalto Oficial (Cor da Logo):** `#1A539B`
-* **Fundo Oceano Profundo (Background Principal):** `#06101E`
-* **Fundo de Cards / Superfícies (`Abyss`):** `#0B1D35` e `#0F2747`
-* **Destaques Luminosos / Água (`Cyan`):** `#38BDF8`
+* **Ciano Principal / Fundo Claro (`Aqua`):** `#11C3E3` e `#0A93B2`
+* **Fundo Modo Escuro (`Deep Ocean`):** `#050C10` com cards em Glassmorphism translúcido
+* **Destaques Luminosos (`Neon Cyan`):** `#47DDF5` e `#38BDF8`
+* **Modo Claro:** cards translúcidos brancos (`#F4F8FA`) com texto de alto contraste (`#000000`)
 * **Tipografia Principal:** `Cinzel` (títulos clássicos serifados), `Inter` (interface) e `JetBrains Mono` (dados técnicos e telemetria).
 
 ---
@@ -65,7 +63,7 @@ flowchart TD
 | **Sensor Ultrassônico `HC-SR04`** | Medir distância até a lâmina d'água (`cm` e `%`) | `GPIO 5` (`TRIG`) / `GPIO 18` (`ECHO`) | Instalado no topo do aquário apontando para baixo. |
 | **Sensor de Temperatura `DS18B20`** | Medir temperatura da água (`°C`) | `GPIO 15` (`OneWire`) | Leitura térmica contínua. |
 | **Módulo da Bomba de Oxigênio** | Relé de oxigenação do aquário | `GPIO 23` | Controle remoto e modo automático/manual. |
-| **Alimentador Automático (Motor de Passo)** | Dosador de carrossel (`12` compartimentos × `3g` = `36g`) com barreiras intercaladas | `GPIO 12` (`IN1`), `GPIO 13` (`IN2`), `GPIO 14` (`IN3`), `GPIO 27` (`IN4`) | `170` passos barreira ↔ compartimento, `341` passos próximo compartimento + tremidinha; ao zerar (`0/12`), alinha automaticamente na barreira. |
+| **Alimentador Automático (Motor de Passo)** | Dosador de carrossel (`12` compartimentos × `3g` = `36g`) com barreiras intercaladas | `GPIO 13` (`IN1`), `GPIO 12` (`IN2`), `GPIO 14` (`IN3`), `GPIO 27` (`IN4`) | `170` passos barreira ↔ compartimento, `341` passos próximo compartimento + tremidinha; ao zerar (`0/12`), alinha automaticamente na barreira. |
 
 ---
 
@@ -77,7 +75,7 @@ flowchart TD
    * `distance_cm` (`FLOAT`): Distância medida pelo sensor ultrassônico até a água.
    * `temperature_c` (`FLOAT`): Temperatura da água em °C.
    * `pump_relay_on` (`BOOLEAN`): Estado atual do relé da bomba de oxigênio.
-   * `pump_mode` (`TEXT`): `'auto'` ou `'manual'`.
+   * `pump_mode` (`TEXT`): `'manual'`, `'cycle|<on>|<off>|<corte>'` ou `'schedule|<HH:MM>|<HH:MM>|<corte>'`.
    * `pump_cycle_minutes` (`INT`): Duração do ciclo ligado em minutos.
    * `feed_now_command` (`BOOLEAN`): Flag acionada quando o usuário clica em *"Alimentar Manualmente"*.
    * `feed_now_portion` (`TEXT`): Porção solicitada em múltiplos de 3g (`'3g'`, `'6g'`, `'9g'`, ... `'36g'`).

@@ -9,7 +9,7 @@
  * 2. Sensor Ultrassônico HC-SR04 -> Porta 5 (TRIG) e Porta 18 (ECHO)
  * 3. Sensor de Temperatura DS18B20 -> Porta 15 (OneWire)
  * 4. Módulo da Bomba de Oxigênio -> Porta 23
- * 5. Motor de Passo do Alimentador (3g por acionamento) -> Portas 12, 13, 14 e 27
+ * 5. Motor de Passo do Alimentador (3g por acionamento) -> Portas 13 (IN1), 12 (IN2), 14 (IN3) e 27 (IN4)
  * 6. Multi-WiFi Resiliente + Fila Offline + Portal AP ("NETUNO-SETUP")
  */
 
@@ -191,6 +191,7 @@ int       currentNetIndex   = -1;
 int       consecutiveFails  = 0;
 int       httpFailCount     = 0;
 bool      apPortalActive    = false;
+bool      passwordUpdatedInPortal = false;
 
 unsigned long lastSensorMs        = 0;
 unsigned long lastLcdToggleMs     = 0;
@@ -571,6 +572,7 @@ void handlePortalSave() {
 
   if (devUser.length() > 0) {
     saveDeviceCredentialsToNVS(devUser, devPass);
+    passwordUpdatedInPortal = true;
   }
   if (newSsid.length() > 0) {
     addOrUpdateWifiNetwork(newSsid, newPass);
@@ -985,12 +987,12 @@ void readWaterLevel() {
 }
 
 void readTemperature() {
-  tempSensor.requestTemperatures();
+  // Como setWaitForConversion(false) está ativo, lê a conversão concluída no ciclo anterior e inicia a próxima
   float t = tempSensor.getTempCByIndex(0);
-
   if (t != DEVICE_DISCONNECTED_C && t > -40.0f && t < 85.0f) {
     temperatureC = t;
   }
+  tempSensor.requestTemperatures();
 }
 
 int parsePortionGrams(const String& portionLabel) {
@@ -1598,9 +1600,10 @@ void syncStatusWithSupabase() {
   String filterEndpoint = String(SUPABASE_URL) + "/rest/v1/aquarium_status?" + filterQuery;
 
   // 0. Verifica ANTES de enviar telemetria se o site pediu sincronização do RTC, alimentação, bomba, reabastecimento ou portal Wi-Fi
+  bool rowExistsInDb = false;
   String preSelect = feederColsSupported
-                       ? "rtc_set_command,rtc_datetime,feed_now_command,feed_now_portion,feeder_confirm_refill_command,feeder_refill_command,wifi_setup_command,pump_relay_on,pump_mode,pump_cycle_minutes"
-                       : "rtc_set_command,rtc_datetime,feed_now_command,feed_now_portion,wifi_setup_command,pump_relay_on,pump_mode,pump_cycle_minutes";
+                       ? "device_password,rtc_set_command,rtc_datetime,feed_now_command,feed_now_portion,feeder_confirm_refill_command,feeder_refill_command,wifi_setup_command,pump_relay_on,pump_mode,pump_cycle_minutes"
+                       : "device_password,rtc_set_command,rtc_datetime,feed_now_command,feed_now_portion,wifi_setup_command,pump_relay_on,pump_mode,pump_cycle_minutes";
   http.begin(filterEndpoint + "&select=" + preSelect);
   http.addHeader("apikey", SUPABASE_KEY);
   http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
@@ -1609,7 +1612,7 @@ void syncStatusWithSupabase() {
   if (preCode == 400 && feederColsSupported) {
     feederColsSupported = false;
     http.end();
-    preSelect = "rtc_set_command,rtc_datetime,feed_now_command,feed_now_portion,wifi_setup_command,pump_relay_on,pump_mode,pump_cycle_minutes";
+    preSelect = "device_password,rtc_set_command,rtc_datetime,feed_now_command,feed_now_portion,wifi_setup_command,pump_relay_on,pump_mode,pump_cycle_minutes";
     http.begin(filterEndpoint + "&select=" + preSelect);
     http.addHeader("apikey", SUPABASE_KEY);
     http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
@@ -1618,6 +1621,13 @@ void syncStatusWithSupabase() {
 
   if (preCode >= 200 && preCode < 300) {
     String preBody = http.getString();
+    rowExistsInDb = (preBody.indexOf('{') >= 0);
+    if (rowExistsInDb && !passwordUpdatedInPortal) {
+      String dbPass = extractJsonStringField(preBody, "device_password");
+      if (dbPass.length() > 0 && dbPass != devicePassword) {
+        saveDeviceCredentialsToNVS(activeUser, dbPass);
+      }
+    }
     String dbPumpMode = extractJsonStringField(preBody, "pump_mode");
     int dbPumpCycleMin = extractJsonIntField(preBody, "pump_cycle_minutes", pumpCycleOnMin);
     if (dbPumpMode.length() > 0 && dbPumpMode != pumpModeRaw) {
@@ -1715,14 +1725,16 @@ void syncStatusWithSupabase() {
 
   String nowIso = getRtcIsoString();
   String basePayload = "{\"device_id\":\"" + jsonEscape(WiFi.macAddress()) + "\","
-                       "\"device_username\":\"" + jsonEscape(activeUser) + "\","
-                       "\"device_password\":\"" + jsonEscape(devicePassword) + "\","
-                       "\"water_level_pct\":" + String(waterLevelPct) + ","
-                       "\"distance_cm\":" + String(distanceCm, 1) + ","
-                       "\"temperature_c\":" + String(temperatureC, 1) + ","
-                       "\"rtc_datetime\":\"" + nowIso + "\","
-                       "\"esp_last_seen\":\"" + nowIso + "\","
-                       "\"wifi_rssi\":" + String(WiFi.RSSI());
+                       "\"device_username\":\"" + jsonEscape(activeUser) + "\",";
+  if (!rowExistsInDb || passwordUpdatedInPortal) {
+    basePayload += "\"device_password\":\"" + jsonEscape(devicePassword) + "\",";
+  }
+  basePayload += "\"water_level_pct\":" + String(waterLevelPct) + ","
+                 "\"distance_cm\":" + String(distanceCm, 1) + ","
+                 "\"temperature_c\":" + String(temperatureC, 1) + ","
+                 "\"rtc_datetime\":\"" + nowIso + "\","
+                 "\"esp_last_seen\":\"" + nowIso + "\","
+                 "\"wifi_rssi\":" + String(WiFi.RSSI());
 
   String payload = feederColsSupported
                      ? (basePayload +
@@ -1753,6 +1765,7 @@ void syncStatusWithSupabase() {
 
   if (httpCode >= 200 && httpCode < 300) {
     httpFailCount = 0;
+    passwordUpdatedInPortal = false;
     String response = http.getString();
 
     // Sincroniza modo e estado da bomba (GPIO 23) conforme comando salvo no Supabase
@@ -1931,6 +1944,7 @@ void setup() {
 
   tempSensor.begin();
   tempSensor.setWaitForConversion(false); // Leitura não-bloqueante do sensor de temperatura
+  tempSensor.requestTemperatures();
 
   // Registra eventos assíncronos de rede e carrega as redes Wi-Fi + estado do alimentador na memória Flash
   WiFi.onEvent(onWiFiEvent);
