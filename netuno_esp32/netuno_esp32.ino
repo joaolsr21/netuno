@@ -154,8 +154,9 @@ const IPAddress AP_SUBNET(255, 255, 255, 0);
 // ===================== MEDIDAS DO AQUÁRIO (25 x 13 x 18 cm) =================
 float tankLengthCm   = 25.0; // Comprimento (cm)
 float tankWidthCm    = 13.0; // Largura (cm)
-float tankHeightCm   = 18.0; // Altura total (cm)
-float sensorOffsetCm = 2.0;  // Margem do sensor até 100%
+float tankHeightCm   = 18.0; // Altura total do sensor na tampa até o vidro do fundo (cm)
+float gravelHeightCm = 2.0;  // Camada de pedrinhas no fundo (~1 polegar deitado = 2.0 cm)
+float sensorOffsetCm = 2.0;  // Margem do sensor até 100% cheio (cm)
 
 // ===================== ESTADO ATUAL DOS SENSORES, BOMBA E WI-FI =============
 int   waterLevelPct       = 0;
@@ -975,11 +976,12 @@ void readWaterLevel() {
     lastValidDistanceCm = mediana;
   }
 
+  float effectiveDepthCm = max(4.0f, tankHeightCm - gravelHeightCm);
   rawDistanceCm = lastValidDistanceCm;
-  distanceCm    = constrain(lastValidDistanceCm, 0.5f, tankHeightCm);
+  distanceCm    = constrain(lastValidDistanceCm, 0.5f, effectiveDepthCm);
 
-  float maxColumn   = max(1.0f, tankHeightCm - sensorOffsetCm);
-  float waterColumn = constrain(tankHeightCm - distanceCm, 0.0f, maxColumn);
+  float maxColumn   = max(1.0f, effectiveDepthCm - sensorOffsetCm);
+  float waterColumn = constrain(effectiveDepthCm - distanceCm, 0.0f, maxColumn);
 
   int pct       = round((waterColumn / maxColumn) * 100.0f);
   waterLevelPct = constrain(pct, 0, 100);

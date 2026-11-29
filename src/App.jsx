@@ -225,6 +225,7 @@ const DEFAULT_CONFIG = {
   lengthCm: 25,
   widthCm: 13,
   heightCm: 18,
+  gravelHeightCm: 2,
   sensorOffsetCm: 2,
   criticalLevelPct: 35,
   warningLevelPct: 65,
@@ -592,8 +593,11 @@ export default function App() {
   const TANK_LENGTH_CM = Math.max(5, Number(activeCfg.lengthCm) || 25);
   const TANK_WIDTH_CM = Math.max(5, Number(activeCfg.widthCm) || 13);
   const TANK_HEIGHT_CM = Math.max(8, Number(activeCfg.heightCm) || 18);
+  const rawGravelCm = Number(activeCfg.gravelHeightCm ?? 2);
+  const GRAVEL_HEIGHT_CM = Math.max(0, Math.min(TANK_HEIGHT_CM - 4, Number.isFinite(rawGravelCm) ? rawGravelCm : 2));
+  const EFFECTIVE_DEPTH_CM = Math.max(4, TANK_HEIGHT_CM - GRAVEL_HEIGHT_CM);
   const SENSOR_OFFSET_CM = Math.max(2, Math.min(10, Number(activeCfg.sensorOffsetCm) || 2));
-  const MAX_COLUMN_CM = Math.max(1, TANK_HEIGHT_CM - SENSOR_OFFSET_CM);
+  const MAX_COLUMN_CM = Math.max(1, EFFECTIVE_DEPTH_CM - SENSOR_OFFSET_CM);
 
   const hasSensorData = waterLevelPct !== null;
 
@@ -601,7 +605,7 @@ export default function App() {
     waterLevelPct !== null && Number(waterLevelPct) <= 0
       ? '0.0'
       : distanceCm !== null && Number(distanceCm) > 0
-      ? Math.max(0, Math.min(MAX_COLUMN_CM, TANK_HEIGHT_CM - Number(distanceCm))).toFixed(1)
+      ? Math.max(0, Math.min(MAX_COLUMN_CM, EFFECTIVE_DEPTH_CM - Number(distanceCm))).toFixed(1)
       : waterLevelPct !== null
       ? ((Number(waterLevelPct) / 100) * MAX_COLUMN_CM).toFixed(1)
       : null;
@@ -1776,7 +1780,13 @@ export default function App() {
     const clampedLength = Math.max(10, Math.min(300, Number(draftConfig.lengthCm) || 25));
     const clampedWidth = Math.max(10, Math.min(200, Number(draftConfig.widthCm) || 13));
     const clampedHeight = Math.max(10, Math.min(150, Number(draftConfig.heightCm) || 18));
-    const clampedOffset = Math.max(2, Math.min(Math.min(15, clampedHeight - 4), Number(draftConfig.sensorOffsetCm) || 2));
+    const rawGravelInput = Number(draftConfig.gravelHeightCm ?? 2);
+    const clampedGravel = Math.max(
+      0,
+      Math.min(Math.max(0, clampedHeight - 4), Number.isFinite(rawGravelInput) ? rawGravelInput : 2)
+    );
+    const effectiveDepth = Math.max(4, clampedHeight - clampedGravel);
+    const clampedOffset = Math.max(2, Math.min(Math.min(15, effectiveDepth - 2), Number(draftConfig.sensorOffsetCm) || 2));
 
     const rawCrit = Math.max(15, Math.min(50, Number(draftConfig.criticalLevelPct) || 35));
     const rawWarn = Math.max(rawCrit + 5, Math.min(85, Number(draftConfig.warningLevelPct) || 65));
@@ -1803,6 +1813,7 @@ export default function App() {
       lengthCm: clampedLength,
       widthCm: clampedWidth,
       heightCm: clampedHeight,
+      gravelHeightCm: clampedGravel,
       sensorOffsetCm: clampedOffset,
       criticalLevelPct: rawCrit,
       warningLevelPct: rawWarn,
@@ -4209,6 +4220,26 @@ export default function App() {
                             setDraftConfig({
                               ...draftConfig,
                               sensorOffsetCm: Math.max(2, Number(e.target.value)),
+                            })
+                          }
+                          className="w-full bg-[#07212D] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm font-mono-code text-white focus:outline-none focus:border-sky-400 transition-colors"
+                        />
+                      </div>
+
+                      <div className="col-span-2">
+                        <label className="block text-xs font-semibold text-sky-200/80 mb-1">
+                          Pedrinhas no Fundo (cm)
+                        </label>
+                        <input
+                          type="number"
+                          step="0.5"
+                          min={0}
+                          max={15}
+                          value={draftConfig.gravelHeightCm ?? 2}
+                          onChange={(e) =>
+                            setDraftConfig({
+                              ...draftConfig,
+                              gravelHeightCm: Math.max(0, Number(e.target.value)),
                             })
                           }
                           className="w-full bg-[#07212D] border border-white/[0.1] rounded-xl px-3.5 py-2 text-sm font-mono-code text-white focus:outline-none focus:border-sky-400 transition-colors"
