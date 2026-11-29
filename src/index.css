@@ -498,15 +498,15 @@ body.light-theme :where(
   }
   45% {
     left: 74%;
-    transform: translateY(-6px) scaleX(1);
+    transform: translateY(-3px) scaleX(1);
   }
   50% {
     left: 76%;
-    transform: translateY(-4px) scaleX(-1);
+    transform: translateY(-2px) scaleX(-1);
   }
   95% {
     left: 18%;
-    transform: translateY(5px) scaleX(-1);
+    transform: translateY(3px) scaleX(-1);
   }
   100% {
     left: 16%;
@@ -521,15 +521,15 @@ body.light-theme :where(
   }
   45% {
     left: 22%;
-    transform: translateY(5px) scaleX(-1);
+    transform: translateY(3px) scaleX(-1);
   }
   50% {
     left: 20%;
-    transform: translateY(3px) scaleX(1);
+    transform: translateY(2px) scaleX(1);
   }
   95% {
     left: 66%;
-    transform: translateY(-5px) scaleX(1);
+    transform: translateY(-3px) scaleX(1);
   }
   100% {
     left: 68%;
@@ -568,27 +568,27 @@ body.light-theme :where(
 @keyframes fishEatOne {
   0% {
     left: 26%;
-    top: 22%;
-    transform: translateY(0px) scaleX(1) rotate(-18deg);
+    top: 28%;
+    transform: translateY(0px) scaleX(1) rotate(-14deg);
   }
   25% {
     left: 43%;
-    top: 8%;
-    transform: translateY(0px) scaleX(1) rotate(-22deg) scale(1.08);
+    top: 14%;
+    transform: translateY(0px) scaleX(1) rotate(-18deg) scale(1.06);
   }
   55% {
     left: 53%;
-    top: 10%;
-    transform: translateY(0px) scaleX(-1) rotate(-18deg) scale(1.08);
+    top: 16%;
+    transform: translateY(0px) scaleX(-1) rotate(-14deg) scale(1.06);
   }
   80% {
     left: 42%;
-    top: 12%;
+    top: 18%;
     transform: translateY(0px) scaleX(-1) rotate(8deg) scale(1.04);
   }
   100% {
     left: 16%;
-    top: 22%;
+    top: 28%;
     transform: translateY(0px) scaleX(1) rotate(0deg) scale(1);
   }
 }
@@ -596,27 +596,27 @@ body.light-theme :where(
 @keyframes fishEatTwo {
   0% {
     left: 66%;
-    top: 54%;
-    transform: translateY(0px) scaleX(-1) rotate(-20deg);
+    top: 56%;
+    transform: translateY(0px) scaleX(-1) rotate(-16deg);
   }
   30% {
     left: 52%;
-    top: 10%;
-    transform: translateY(0px) scaleX(-1) rotate(-25deg) scale(1.08);
+    top: 18%;
+    transform: translateY(0px) scaleX(-1) rotate(-20deg) scale(1.06);
   }
   60% {
     left: 44%;
-    top: 9%;
-    transform: translateY(0px) scaleX(1) rotate(-20deg) scale(1.08);
+    top: 16%;
+    transform: translateY(0px) scaleX(1) rotate(-16deg) scale(1.06);
   }
   82% {
     left: 55%;
-    top: 18%;
+    top: 24%;
     transform: translateY(0px) scaleX(1) rotate(10deg) scale(1.04);
   }
   100% {
     left: 68%;
-    top: 54%;
+    top: 56%;
     transform: translateY(0px) scaleX(-1) rotate(0deg) scale(1);
   }
 }

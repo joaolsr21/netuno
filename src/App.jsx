@@ -2966,11 +2966,11 @@ export default function App() {
                       </div>
                     )}
 
-                    {/* Dois peixinhos nadando sempre à frente das pedrinhas/decorações de fundo */}
+                    {/* Dois peixinhos nadando sempre à frente das pedrinhas e dentro da água em todas as porcentagens */}
                     {waterLevelPct > 20 && (
                       <div
-                        className="pointer-events-none absolute inset-x-0 bottom-[22px] z-[14] overflow-hidden transition-all duration-1000 ease-out"
-                        style={{ height: `max(34px, calc(${waterLevelPct}% - 22px))` }}
+                        className="pointer-events-none absolute inset-x-0 bottom-0 z-[14] overflow-hidden transition-all duration-1000 ease-out"
+                        style={{ height: `${waterLevelPct}%` }}
                       >
                         {/* Peixinho 1 (Laranja/Dourado) */}
                         <div
@@ -2979,12 +2979,13 @@ export default function App() {
                               finishFeedingCycle();
                             }
                           }}
-                          className={`absolute ${
+                          style={
                             feedNowCommand
-                              ? 'animate-fish-eat-1'
-                              : waterLevelPct <= 40
-                              ? 'top-[4%] animate-fish-1'
-                              : 'top-[22%] animate-fish-1'
+                              ? undefined
+                              : { bottom: 'min(calc(100% - 26px), max(13px, 52%))' }
+                          }
+                          className={`absolute ${
+                            feedNowCommand ? 'animate-fish-eat-1' : 'animate-fish-1'
                           }`}
                         >
                           <svg
@@ -3051,12 +3052,13 @@ export default function App() {
                               finishFeedingCycle();
                             }
                           }}
-                          className={`absolute ${
+                          style={
                             feedNowCommand
-                              ? 'animate-fish-eat-2'
-                              : waterLevelPct <= 40
-                              ? 'top-[34%] animate-fish-2'
-                              : 'top-[54%] animate-fish-2'
+                              ? undefined
+                              : { bottom: 'min(calc(100% - 24px), max(12px, 24%))' }
+                          }
+                          className={`absolute ${
+                            feedNowCommand ? 'animate-fish-eat-2' : 'animate-fish-2'
                           }`}
                         >
                           <svg
