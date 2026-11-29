@@ -444,8 +444,8 @@ body.light-theme :where(
     transform: translate(0, 0) scale(0.45);
     opacity: 0;
   }
-  12% {
-    opacity: 1;
+  4% {
+    opacity: 0.95;
   }
   55% {
     transform: translate(var(--sway, 10px), -105px) scale(0.95);
@@ -498,15 +498,15 @@ body.light-theme :where(
   }
   45% {
     left: 74%;
-    transform: translateY(-10px) scaleX(1);
+    transform: translateY(-6px) scaleX(1);
   }
   50% {
     left: 76%;
-    transform: translateY(-6px) scaleX(-1);
+    transform: translateY(-4px) scaleX(-1);
   }
   95% {
     left: 18%;
-    transform: translateY(8px) scaleX(-1);
+    transform: translateY(5px) scaleX(-1);
   }
   100% {
     left: 16%;
@@ -521,15 +521,15 @@ body.light-theme :where(
   }
   45% {
     left: 22%;
-    transform: translateY(9px) scaleX(-1);
+    transform: translateY(5px) scaleX(-1);
   }
   50% {
     left: 20%;
-    transform: translateY(5px) scaleX(1);
+    transform: translateY(3px) scaleX(1);
   }
   95% {
     left: 66%;
-    transform: translateY(-8px) scaleX(1);
+    transform: translateY(-5px) scaleX(1);
   }
   100% {
     left: 68%;
@@ -568,7 +568,7 @@ body.light-theme :where(
 @keyframes fishEatOne {
   0% {
     left: 26%;
-    top: 34%;
+    top: 22%;
     transform: translateY(0px) scaleX(1) rotate(-18deg);
   }
   25% {
@@ -588,7 +588,7 @@ body.light-theme :where(
   }
   100% {
     left: 16%;
-    top: 34%;
+    top: 22%;
     transform: translateY(0px) scaleX(1) rotate(0deg) scale(1);
   }
 }
@@ -596,7 +596,7 @@ body.light-theme :where(
 @keyframes fishEatTwo {
   0% {
     left: 66%;
-    top: 66%;
+    top: 54%;
     transform: translateY(0px) scaleX(-1) rotate(-20deg);
   }
   30% {
@@ -616,7 +616,7 @@ body.light-theme :where(
   }
   100% {
     left: 68%;
-    top: 66%;
+    top: 54%;
     transform: translateY(0px) scaleX(-1) rotate(0deg) scale(1);
   }
 }

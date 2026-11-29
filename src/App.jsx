@@ -2831,7 +2831,7 @@ export default function App() {
 
                     {/* Régua lateral minimalista */}
                     <div
-                      className={`absolute right-3.5 inset-y-3 z-20 flex flex-col justify-between text-[10px] font-mono-code pointer-events-none ${
+                      className={`absolute right-2 inset-y-2.5 z-20 flex flex-col justify-between text-[10px] font-mono-code pointer-events-none ${
                         isLightMode ? 'text-[#064E63]/75 font-semibold' : 'text-sky-200/45'
                       }`}
                     >
@@ -2916,184 +2916,209 @@ export default function App() {
                           <div className="absolute -top-4 left-[48%] w-24 h-48 bg-gradient-to-b from-cyan-200/15 to-transparent rotate-6 blur-lg" />
                           <div className="absolute -top-4 right-[20%] w-14 h-40 bg-gradient-to-b from-sky-300/15 to-transparent rotate-12 blur-md" />
                         </div>
-
-                        {/* Coluna intensa e brilhante de bolhas saindo do bico da bomba (cortada na superfície da água) */}
-                        {pumpRelayOn && waterLevelPct > 5 && (
-                          <div className="absolute bottom-6 left-[62px] w-24 h-52 pointer-events-none z-[12]">
-                            <span
-                              style={{ '--duration': '1.8s', '--delay': '0s', '--sway': '8px', left: '0px' }}
-                              className="bubble absolute bottom-0 w-3 h-3 rounded-full"
-                            />
-                            <span
-                              style={{ '--duration': '2.2s', '--delay': '0.2s', '--sway': '16px', left: '4px' }}
-                              className="bubble absolute bottom-0 w-2 h-2 rounded-full"
-                            />
-                            <span
-                              style={{ '--duration': '1.6s', '--delay': '0.45s', '--sway': '-5px', left: '1px' }}
-                              className="bubble absolute bottom-0 w-3.5 h-3.5 rounded-full"
-                            />
-                            <span
-                              style={{ '--duration': '2.4s', '--delay': '0.7s', '--sway': '20px', left: '6px' }}
-                              className="bubble absolute bottom-0 w-2.5 h-2.5 rounded-full"
-                            />
-                            <span
-                              style={{ '--duration': '1.9s', '--delay': '0.95s', '--sway': '12px', left: '2px' }}
-                              className="bubble absolute bottom-0 w-3 h-3 rounded-full"
-                            />
-                            <span
-                              style={{ '--duration': '2.1s', '--delay': '1.2s', '--sway': '3px', left: '0px' }}
-                              className="bubble absolute bottom-0 w-2 h-2 rounded-full"
-                            />
-                            <span
-                              style={{ '--duration': '1.75s', '--delay': '1.45s', '--sway': '14px', left: '4px' }}
-                              className="bubble absolute bottom-0 w-3.5 h-3.5 rounded-full"
-                            />
-                            <span
-                              style={{ '--duration': '2.3s', '--delay': '1.7s', '--sway': '22px', left: '7px' }}
-                              className="bubble absolute bottom-0 w-2.5 h-2.5 rounded-full"
-                            />
-                            <span
-                              style={{ '--duration': '1.95s', '--delay': '1.95s', '--sway': '9px', left: '3px' }}
-                              className="bubble absolute bottom-0 w-3 h-3 rounded-full"
-                            />
-                          </div>
-                        )}
-
-                        {/* Dois peixinhos nadando suavemente pela água (e subindo para comer quando a ração cai!) */}
-                        {waterLevelPct > 20 && (
-                          <div className="absolute inset-0 pointer-events-none z-10 overflow-hidden">
-                            {/* Peixinho 1 (Laranja/Dourado) */}
-                            <div
-                              onAnimationEnd={(e) => {
-                                if (e.animationName === 'fishEatOne') {
-                                  finishFeedingCycle();
-                                }
-                              }}
-                              className={`absolute ${
-                                feedNowCommand ? 'animate-fish-eat-1' : 'top-[34%] animate-fish-1'
-                              }`}
-                            >
-                              <svg
-                                width="34"
-                                height="20"
-                                viewBox="0 0 34 20"
-                                fill="none"
-                                className="drop-shadow-[0_2px_6px_rgba(251,146,60,0.45)]"
-                              >
-                                {/* Cauda animada */}
-                                <path
-                                  d="M7 10L1 4V16L7 10Z"
-                                  fill="#FB923C"
-                                  className={feedNowCommand ? 'animate-fish-tail-fast' : 'animate-fish-tail'}
-                                />
-                                {/* Barbatana dorsal */}
-                                <path d="M15 4C17 1 21 1 22 4.5" fill="#F97316" />
-                                {/* Corpo */}
-                                <ellipse cx="19" cy="10" rx="11" ry="6" fill="url(#fishGrad1)" />
-                                {/* Listras sutis */}
-                                <path
-                                  d="M16 4.5C17.5 8 17.5 12 16 15.5"
-                                  stroke="#FFF7ED"
-                                  strokeWidth="1.5"
-                                  strokeLinecap="round"
-                                  strokeOpacity="0.65"
-                                />
-                                <path
-                                  d="M21 4.5C22.2 8 22.2 12 21 15.5"
-                                  stroke="#FFF7ED"
-                                  strokeWidth="1.3"
-                                  strokeLinecap="round"
-                                  strokeOpacity="0.5"
-                                />
-                                {/* Olho */}
-                                <circle cx="25.5" cy="8.5" r="1.6" fill="#0F172A" />
-                                <circle cx="26" cy="8" r="0.6" fill="#FFFFFF" />
-                                {/* Boquinha abrindo quando está comendo */}
-                                {feedNowCommand && (
-                                  <circle cx="29.2" cy="10.2" r="1.3" fill="#7C2D12" />
-                                )}
-                                {/* Gorro natalino no peixinho laranja */}
-                                {christmasMode && (
-                                  <g transform="translate(13, -1)">
-                                    <path d="M2 5C4 0.5 9 -0.5 12 2.5C10 4 9.5 5 9.5 5.5Z" fill="#DC2626" />
-                                    <rect x="1.5" y="4.5" width="9" height="2" rx="1" fill="#F8FAFC" />
-                                    <circle cx="12.2" cy="2.6" r="1.3" fill="#F8FAFC" />
-                                  </g>
-                                )}
-                                <defs>
-                                  <linearGradient id="fishGrad1" x1="8" y1="4" x2="30" y2="16" gradientUnits="userSpaceOnUse">
-                                    <stop stopColor="#FDBA74" />
-                                    <stop offset="0.5" stopColor="#FB923C" />
-                                    <stop offset="1" stopColor="#EA580C" />
-                                  </linearGradient>
-                                </defs>
-                              </svg>
-                            </div>
-
-                            {/* Peixinho 2 (Azul Neon / Ciano) */}
-                            <div
-                              onAnimationEnd={(e) => {
-                                if (e.animationName === 'fishEatTwo') {
-                                  finishFeedingCycle();
-                                }
-                              }}
-                              className={`absolute ${
-                                feedNowCommand ? 'animate-fish-eat-2' : 'top-[66%] animate-fish-2'
-                              }`}
-                            >
-                              <svg
-                                width="30"
-                                height="18"
-                                viewBox="0 0 34 20"
-                                fill="none"
-                                className="drop-shadow-[0_2px_6px_rgba(56,189,248,0.5)]"
-                              >
-                                {/* Cauda animada */}
-                                <path
-                                  d="M7 10L1 4.5V15.5L7 10Z"
-                                  fill="#38BDF8"
-                                  className={feedNowCommand ? 'animate-fish-tail-fast' : 'animate-fish-tail'}
-                                />
-                                {/* Barbatana dorsal */}
-                                <path d="M15 4.5C17 1.5 20.5 1.5 22 4.8" fill="#0284C7" />
-                                {/* Corpo */}
-                                <ellipse cx="19" cy="10" rx="10.5" ry="5.5" fill="url(#fishGrad2)" />
-                                {/* Faixa luminosa neon */}
-                                <path
-                                  d="M11 9.5H25"
-                                  stroke="#E0F2FE"
-                                  strokeWidth="1.6"
-                                  strokeLinecap="round"
-                                  strokeOpacity="0.8"
-                                />
-                                {/* Olho */}
-                                <circle cx="25.5" cy="8.5" r="1.5" fill="#0F172A" />
-                                <circle cx="26" cy="8" r="0.55" fill="#FFFFFF" />
-                                {/* Boquinha abrindo quando está comendo */}
-                                {feedNowCommand && (
-                                  <circle cx="28.8" cy="10.2" r="1.2" fill="#082F49" />
-                                )}
-                                {/* Gorro natalino no peixinho azul */}
-                                {christmasMode && (
-                                  <g transform="translate(13, -0.5)">
-                                    <path d="M2 5C4 0.5 9 -0.5 12 2.5C10 4 9.5 5 9.5 5.5Z" fill="#DC2626" />
-                                    <rect x="1.5" y="4.5" width="9" height="2" rx="1" fill="#F8FAFC" />
-                                    <circle cx="12.2" cy="2.6" r="1.3" fill="#F8FAFC" />
-                                  </g>
-                                )}
-                                <defs>
-                                  <linearGradient id="fishGrad2" x1="8" y1="4" x2="30" y2="16" gradientUnits="userSpaceOnUse">
-                                    <stop stopColor="#67E8F9" />
-                                    <stop offset="0.55" stopColor="#38BDF8" />
-                                    <stop offset="1" stopColor="#0284C7" />
-                                  </linearGradient>
-                                </defs>
-                              </svg>
-                            </div>
-                          </div>
-                        )}
                       </div>
                     </div>
+
+                    {/* Coluna intensa e brilhante de bolhas saindo do bico da bomba (acima das pedras e cortada na superfície) */}
+                    {pumpRelayOn && waterLevelPct > 5 && (
+                      <div
+                        className="pointer-events-none absolute bottom-0 inset-x-0 z-[11] overflow-hidden transition-all duration-1000 ease-out"
+                        style={{ height: `${waterLevelPct !== null ? waterLevelPct : 0}%` }}
+                      >
+                        <div className="absolute bottom-4 left-[58px] w-24 h-52">
+                          <span
+                            style={{ '--duration': '1.8s', '--delay': '0s', '--sway': '8px', left: '0px' }}
+                            className="bubble absolute bottom-0 w-3 h-3 rounded-full"
+                          />
+                          <span
+                            style={{ '--duration': '2.2s', '--delay': '0.2s', '--sway': '16px', left: '4px' }}
+                            className="bubble absolute bottom-0 w-2 h-2 rounded-full"
+                          />
+                          <span
+                            style={{ '--duration': '1.6s', '--delay': '0.45s', '--sway': '-5px', left: '1px' }}
+                            className="bubble absolute bottom-0 w-3.5 h-3.5 rounded-full"
+                          />
+                          <span
+                            style={{ '--duration': '2.4s', '--delay': '0.7s', '--sway': '20px', left: '6px' }}
+                            className="bubble absolute bottom-0 w-2.5 h-2.5 rounded-full"
+                          />
+                          <span
+                            style={{ '--duration': '1.9s', '--delay': '0.95s', '--sway': '12px', left: '2px' }}
+                            className="bubble absolute bottom-0 w-3 h-3 rounded-full"
+                          />
+                          <span
+                            style={{ '--duration': '2.1s', '--delay': '1.2s', '--sway': '3px', left: '0px' }}
+                            className="bubble absolute bottom-0 w-2 h-2 rounded-full"
+                          />
+                          <span
+                            style={{ '--duration': '1.75s', '--delay': '1.45s', '--sway': '14px', left: '4px' }}
+                            className="bubble absolute bottom-0 w-3.5 h-3.5 rounded-full"
+                          />
+                          <span
+                            style={{ '--duration': '2.3s', '--delay': '1.7s', '--sway': '22px', left: '7px' }}
+                            className="bubble absolute bottom-0 w-2.5 h-2.5 rounded-full"
+                          />
+                          <span
+                            style={{ '--duration': '1.95s', '--delay': '1.95s', '--sway': '9px', left: '3px' }}
+                            className="bubble absolute bottom-0 w-3 h-3 rounded-full"
+                          />
+                        </div>
+                      </div>
+                    )}
+
+                    {/* Dois peixinhos nadando sempre à frente das pedrinhas/decorações de fundo */}
+                    {waterLevelPct > 20 && (
+                      <div
+                        className="pointer-events-none absolute inset-x-0 bottom-[22px] z-[14] overflow-hidden transition-all duration-1000 ease-out"
+                        style={{ height: `max(34px, calc(${waterLevelPct}% - 22px))` }}
+                      >
+                        {/* Peixinho 1 (Laranja/Dourado) */}
+                        <div
+                          onAnimationEnd={(e) => {
+                            if (e.animationName === 'fishEatOne') {
+                              finishFeedingCycle();
+                            }
+                          }}
+                          className={`absolute ${
+                            feedNowCommand
+                              ? 'animate-fish-eat-1'
+                              : waterLevelPct <= 40
+                              ? 'top-[4%] animate-fish-1'
+                              : 'top-[22%] animate-fish-1'
+                          }`}
+                        >
+                          <svg
+                            width="34"
+                            height="20"
+                            viewBox="0 0 34 20"
+                            fill="none"
+                            className="drop-shadow-[0_2px_6px_rgba(251,146,60,0.45)]"
+                          >
+                            {/* Cauda animada */}
+                            <path
+                              d="M7 10L1 4V16L7 10Z"
+                              fill="#FB923C"
+                              className={feedNowCommand ? 'animate-fish-tail-fast' : 'animate-fish-tail'}
+                            />
+                            {/* Barbatana dorsal */}
+                            <path d="M15 4C17 1 21 1 22 4.5" fill="#F97316" />
+                            {/* Corpo */}
+                            <ellipse cx="19" cy="10" rx="11" ry="6" fill="url(#fishGrad1)" />
+                            {/* Listras sutis */}
+                            <path
+                              d="M16 4.5C17.5 8 17.5 12 16 15.5"
+                              stroke="#FFF7ED"
+                              strokeWidth="1.5"
+                              strokeLinecap="round"
+                              strokeOpacity="0.65"
+                            />
+                            <path
+                              d="M21 4.5C22.2 8 22.2 12 21 15.5"
+                              stroke="#FFF7ED"
+                              strokeWidth="1.3"
+                              strokeLinecap="round"
+                              strokeOpacity="0.5"
+                            />
+                            {/* Olho */}
+                            <circle cx="25.5" cy="8.5" r="1.6" fill="#0F172A" />
+                            <circle cx="26" cy="8" r="0.6" fill="#FFFFFF" />
+                            {/* Boquinha abrindo quando está comendo */}
+                            {feedNowCommand && (
+                              <circle cx="29.2" cy="10.2" r="1.3" fill="#7C2D12" />
+                            )}
+                            {/* Gorro natalino no peixinho laranja */}
+                            {christmasMode && (
+                              <g transform="translate(13, -1)">
+                                <path d="M2 5C4 0.5 9 -0.5 12 2.5C10 4 9.5 5 9.5 5.5Z" fill="#DC2626" />
+                                <rect x="1.5" y="4.5" width="9" height="2" rx="1" fill="#F8FAFC" />
+                                <circle cx="12.2" cy="2.6" r="1.3" fill="#F8FAFC" />
+                              </g>
+                            )}
+                            <defs>
+                              <linearGradient id="fishGrad1" x1="8" y1="4" x2="30" y2="16" gradientUnits="userSpaceOnUse">
+                                <stop stopColor="#FDBA74" />
+                                <stop offset="0.5" stopColor="#FB923C" />
+                                <stop offset="1" stopColor="#EA580C" />
+                              </linearGradient>
+                            </defs>
+                          </svg>
+                        </div>
+
+                        {/* Peixinho 2 (Azul Neon / Ciano) */}
+                        <div
+                          onAnimationEnd={(e) => {
+                            if (e.animationName === 'fishEatTwo') {
+                              finishFeedingCycle();
+                            }
+                          }}
+                          className={`absolute ${
+                            feedNowCommand
+                              ? 'animate-fish-eat-2'
+                              : waterLevelPct <= 40
+                              ? 'top-[34%] animate-fish-2'
+                              : 'top-[54%] animate-fish-2'
+                          }`}
+                        >
+                          <svg
+                            width="30"
+                            height="18"
+                            viewBox="0 0 34 20"
+                            fill="none"
+                            className="drop-shadow-[0_2px_6px_rgba(56,189,248,0.55)]"
+                          >
+                            {/* Cauda animada */}
+                            <path
+                              d="M7 10L1 4.5V15.5L7 10Z"
+                              fill="#38BDF8"
+                              className={feedNowCommand ? 'animate-fish-tail-fast' : 'animate-fish-tail'}
+                            />
+                            {/* Barbatana dorsal */}
+                            <path d="M15 4.5C17 1.5 20.5 1.5 22 4.8" fill="#0284C7" />
+                            {/* Corpo com contorno sutil para destacar sobre qualquer fundo */}
+                            <ellipse
+                              cx="19"
+                              cy="10"
+                              rx="10.5"
+                              ry="5.5"
+                              fill="url(#fishGrad2)"
+                              stroke="#0369A1"
+                              strokeOpacity="0.45"
+                              strokeWidth="0.9"
+                            />
+                            {/* Faixa luminosa neon */}
+                            <path
+                              d="M11 9.5H25"
+                              stroke="#E0F2FE"
+                              strokeWidth="1.6"
+                              strokeLinecap="round"
+                              strokeOpacity="0.85"
+                            />
+                            {/* Olho */}
+                            <circle cx="25.5" cy="8.5" r="1.5" fill="#0F172A" />
+                            <circle cx="26" cy="8" r="0.55" fill="#FFFFFF" />
+                            {/* Boquinha abrindo quando está comendo */}
+                            {feedNowCommand && (
+                              <circle cx="28.8" cy="10.2" r="1.2" fill="#082F49" />
+                            )}
+                            {/* Gorro natalino no peixinho azul */}
+                            {christmasMode && (
+                              <g transform="translate(13, -0.5)">
+                                <path d="M2 5C4 0.5 9 -0.5 12 2.5C10 4 9.5 5 9.5 5.5Z" fill="#DC2626" />
+                                <rect x="1.5" y="4.5" width="9" height="2" rx="1" fill="#F8FAFC" />
+                                <circle cx="12.2" cy="2.6" r="1.3" fill="#F8FAFC" />
+                              </g>
+                            )}
+                            <defs>
+                              <linearGradient id="fishGrad2" x1="8" y1="4" x2="30" y2="16" gradientUnits="userSpaceOnUse">
+                                <stop stopColor="#67E8F9" />
+                                <stop offset="0.55" stopColor="#38BDF8" />
+                                <stop offset="1" stopColor="#0284C7" />
+                              </linearGradient>
+                            </defs>
+                          </svg>
+                        </div>
+                      </div>
+                    )}
 
                     {/* Decorações fixas do fundo do aquário (permanecem visíveis mesmo com 0% de água) */}
                     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-[8]">
@@ -3126,7 +3151,7 @@ export default function App() {
                       </div>
 
                       {/* Algas maiores + coral rosado deslocados para liberar o canto direito à Árvore de Natal */}
-                      <div className="absolute bottom-2 right-[62px] sm:right-[82px] flex items-end gap-1.5 opacity-90 scale-75 sm:scale-100 origin-bottom-right">
+                      <div className="absolute bottom-2 right-[76px] sm:right-[96px] flex items-end gap-1.5 opacity-90 scale-75 sm:scale-100 origin-bottom-right">
                         {/* Coral ramificado */}
                         <svg width="42" height="44" viewBox="0 0 42 44" fill="none" className="drop-shadow-[0_2px_6px_rgba(244,114,182,0.25)]">
                           <path
@@ -3287,7 +3312,7 @@ export default function App() {
 
                     {/* Peixinhos pulando / se debatendo na areia quando o aquário fica sem água (<= 20%) */}
                     {waterLevelPct !== null && waterLevelPct <= 20 && (
-                      <div className="pointer-events-none absolute inset-x-0 bottom-3 z-[15]">
+                      <div className="pointer-events-none absolute inset-x-0 bottom-4 z-[15]">
                         {/* Peixinho 1 (Laranja/Dourado) pulando sem água */}
                         <div className="absolute bottom-0 left-[29%] sm:left-[32%]">
                           <span
@@ -3411,7 +3436,7 @@ export default function App() {
                       onClick={() => setChristmasMode((prev) => !prev)}
                       title={christmasMode ? 'Desativar Clima Natalino' : 'Ativar Clima Natalino'}
                       aria-label={christmasMode ? 'Desativar Modo Natalino' : 'Ativar Modo Natalino'}
-                      className={`group absolute bottom-2 sm:bottom-2.5 right-6 sm:right-8 z-30 pointer-events-auto cursor-pointer scale-90 sm:scale-100 origin-bottom-right transition-all duration-300 hover:scale-110 active:scale-95 focus:outline-none ${
+                      className={`group absolute bottom-2 sm:bottom-2.5 right-9 sm:right-11 z-30 pointer-events-auto cursor-pointer scale-90 sm:scale-100 origin-bottom-right transition-all duration-300 hover:scale-110 active:scale-95 focus:outline-none ${
                         christmasMode
                           ? 'opacity-100'
                           : isLightMode
