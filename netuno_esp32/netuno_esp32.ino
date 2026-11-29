@@ -19,6 +19,7 @@
 #include <DNSServer.h>
 #include <Preferences.h>
 #include <HTTPClient.h>
+#include <WiFiClientSecure.h>
 #include <Wire.h>
 #include <LiquidCrystal_I2C.h>
 #include <OneWire.h>
@@ -811,6 +812,20 @@ String jsonEscape(const String& str) {
   return out;
 }
 
+bool beginSupabaseHttp(WiFiClientSecure& client, HTTPClient& http, const String& url, int timeoutMs) {
+  client.setInsecure();
+  http.setReuse(false);
+  int safeTimeout = max(timeoutMs, 8000);
+  http.setConnectTimeout(safeTimeout);
+  http.setTimeout(safeTimeout);
+  if (!http.begin(client, url)) {
+    return false;
+  }
+  http.addHeader("apikey", SUPABASE_KEY);
+  http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
+  return true;
+}
+
 void flushOfflineQueueToSupabase() {
   if (WiFi.status() != WL_CONNECTED || offlineCount == 0) return;
 
@@ -821,13 +836,11 @@ void flushOfflineQueueToSupabase() {
     return;
   }
 
+  WiFiClientSecure client;
   HTTPClient http;
-  http.setTimeout(4000);
   String endpoint = String(SUPABASE_URL) + "/rest/v1/telemetry_logs";
-  http.begin(endpoint);
+  if (!beginSupabaseHttp(client, http, endpoint, 8000)) return;
   http.addHeader("Content-Type", "application/json");
-  http.addHeader("apikey", SUPABASE_KEY);
-  http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
 
   String activeUser = deviceUsername.length() > 0 ? deviceUsername : String("admin");
   String message = "[Recuperado Offline] Água: " + String(item.waterPct) + "% • Temp: " + String(item.tempC, 1) + " °C";
@@ -866,12 +879,10 @@ void patchPumpRelayToSupabase() {
   activeUser.trim();
   String filterEndpoint = String(SUPABASE_URL) + "/rest/v1/aquarium_status?device_username=eq." + urlEncodeValue(activeUser);
 
+  WiFiClientSecure client;
   HTTPClient http;
-  http.setTimeout(3000);
-  http.begin(filterEndpoint);
+  if (!beginSupabaseHttp(client, http, filterEndpoint, 8000)) return;
   http.addHeader("Content-Type", "application/json");
-  http.addHeader("apikey", SUPABASE_KEY);
-  http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
   http.PATCH(String("{\"pump_relay_on\":") + (pumpRelayOn ? "true" : "false") + "}");
   http.end();
 }
@@ -1349,13 +1360,11 @@ void runFeederShake() {
 void sendFeederEventLog(const String& message) {
   if (WiFi.status() != WL_CONNECTED) return;
 
+  WiFiClientSecure client;
   HTTPClient http;
-  http.setTimeout(3500);
   String endpoint = String(SUPABASE_URL) + "/rest/v1/telemetry_logs";
-  http.begin(endpoint);
+  if (!beginSupabaseHttp(client, http, endpoint, 8000)) return;
   http.addHeader("Content-Type", "application/json");
-  http.addHeader("apikey", SUPABASE_KEY);
-  http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
 
   String activeUser = deviceUsername.length() > 0 ? deviceUsername : String("admin");
   String payload = "{\"device_username\":\"" + jsonEscape(activeUser) + "\","
@@ -1375,12 +1384,10 @@ void patchFeederStateToSupabase() {
   activeUser.trim();
   String filterEndpoint = String(SUPABASE_URL) + "/rest/v1/aquarium_status?device_username=eq." + urlEncodeValue(activeUser);
 
+  WiFiClientSecure client;
   HTTPClient http;
-  http.setTimeout(3000);
-  http.begin(filterEndpoint);
+  if (!beginSupabaseHttp(client, http, filterEndpoint, 8000)) return;
   http.addHeader("Content-Type", "application/json");
-  http.addHeader("apikey", SUPABASE_KEY);
-  http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
 
   String body = "{\"feeder_compartments_left\":" + String(feederCompartmentsLeft) +
                 ",\"feeder_on_barrier\":" + String(feederOnBarrier ? "true" : "false") + "}";
@@ -1594,8 +1601,6 @@ void syncStatusWithSupabase() {
   activeUser.trim();
   String filterQuery = "device_username=eq." + urlEncodeValue(activeUser);
 
-  HTTPClient http;
-  http.setTimeout(4500); // Timeout curto para jamais congelar o loop
   String upsertEndpoint = String(SUPABASE_URL) + "/rest/v1/aquarium_status?on_conflict=device_username";
   String filterEndpoint = String(SUPABASE_URL) + "/rest/v1/aquarium_status?" + filterQuery;
 
@@ -1604,23 +1609,40 @@ void syncStatusWithSupabase() {
   String preSelect = feederColsSupported
                        ? "device_password,rtc_set_command,rtc_datetime,feed_now_command,feed_now_portion,feeder_confirm_refill_command,feeder_refill_command,wifi_setup_command,pump_relay_on,pump_mode,pump_cycle_minutes"
                        : "device_password,rtc_set_command,rtc_datetime,feed_now_command,feed_now_portion,wifi_setup_command,pump_relay_on,pump_mode,pump_cycle_minutes";
-  http.begin(filterEndpoint + "&select=" + preSelect);
-  http.addHeader("apikey", SUPABASE_KEY);
-  http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
-  int preCode = http.GET();
+
+  int preCode = -1;
+  String preBody = "";
+  {
+    WiFiClientSecure preClient;
+    HTTPClient preHttp;
+    if (beginSupabaseHttp(preClient, preHttp, filterEndpoint + "&select=" + preSelect, 8000)) {
+      preCode = preHttp.GET();
+      if (preCode >= 200 && preCode < 300) {
+        preBody = preHttp.getString();
+      }
+      preHttp.end();
+    }
+  }
 
   if (preCode == 400 && feederColsSupported) {
     feederColsSupported = false;
-    http.end();
     preSelect = "device_password,rtc_set_command,rtc_datetime,feed_now_command,feed_now_portion,wifi_setup_command,pump_relay_on,pump_mode,pump_cycle_minutes";
-    http.begin(filterEndpoint + "&select=" + preSelect);
-    http.addHeader("apikey", SUPABASE_KEY);
-    http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
-    preCode = http.GET();
+    WiFiClientSecure preRetryClient;
+    HTTPClient preRetryHttp;
+    if (beginSupabaseHttp(preRetryClient, preRetryHttp, filterEndpoint + "&select=" + preSelect, 8000)) {
+      preCode = preRetryHttp.GET();
+      if (preCode >= 200 && preCode < 300) {
+        preBody = preRetryHttp.getString();
+      }
+      preRetryHttp.end();
+    }
+  }
+
+  if (preCode < 0) {
+    Serial.printf("[SUPABASE] Erro no GET inicial (%d): %s\n", preCode, HTTPClient::errorToString(preCode).c_str());
   }
 
   if (preCode >= 200 && preCode < 300) {
-    String preBody = http.getString();
     rowExistsInDb = (preBody.indexOf('{') >= 0);
     if (rowExistsInDb && !passwordUpdatedInPortal) {
       String dbPass = extractJsonStringField(preBody, "device_password");
@@ -1648,80 +1670,79 @@ void syncStatusWithSupabase() {
     }
     if (preBody.indexOf("\"rtc_set_command\":true") >= 0 || preBody.indexOf("\"rtc_set_command\": true") >= 0) {
       syncRtcWithNtpOrIso(preBody);
+      WiFiClientSecure ackClient;
       HTTPClient ackPre;
-      ackPre.setTimeout(2500);
-      ackPre.begin(filterEndpoint);
-      ackPre.addHeader("Content-Type", "application/json");
-      ackPre.addHeader("apikey", SUPABASE_KEY);
-      ackPre.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
-      ackPre.PATCH("{\"rtc_set_command\":false}");
-      ackPre.end();
+      if (beginSupabaseHttp(ackClient, ackPre, filterEndpoint, 8000)) {
+        ackPre.addHeader("Content-Type", "application/json");
+        ackPre.PATCH("{\"rtc_set_command\":false}");
+        ackPre.end();
+      }
     }
     if (preBody.indexOf("\"feed_now_command\":true") >= 0 || preBody.indexOf("\"feed_now_command\": true") >= 0) {
       String portionStr = extractJsonStringField(preBody, "feed_now_portion");
       if (portionStr.length() == 0) portionStr = "3g";
-      HTTPClient ackPreFeed;
-      ackPreFeed.setTimeout(2500);
-      ackPreFeed.begin(filterEndpoint);
-      ackPreFeed.addHeader("Content-Type", "application/json");
-      ackPreFeed.addHeader("apikey", SUPABASE_KEY);
-      ackPreFeed.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
-      int ackCode = ackPreFeed.PATCH("{\"feed_now_command\":false}");
-      ackPreFeed.end();
+      int ackCode = -1;
+      {
+        WiFiClientSecure ackClient;
+        HTTPClient ackPreFeed;
+        if (beginSupabaseHttp(ackClient, ackPreFeed, filterEndpoint, 8000)) {
+          ackPreFeed.addHeader("Content-Type", "application/json");
+          ackCode = ackPreFeed.PATCH("{\"feed_now_command\":false}");
+          ackPreFeed.end();
+        }
+      }
       if (ackCode >= 200 && ackCode < 300) {
         dispenseFoodNow(portionStr, "Comando Manual do Site");
       }
     }
     if (preBody.indexOf("\"feeder_refill_command\":true") >= 0 || preBody.indexOf("\"feeder_refill_command\": true") >= 0) {
-      HTTPClient ackPreRefill;
-      ackPreRefill.setTimeout(2500);
-      ackPreRefill.begin(filterEndpoint);
-      ackPreRefill.addHeader("Content-Type", "application/json");
-      ackPreRefill.addHeader("apikey", SUPABASE_KEY);
-      ackPreRefill.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
-      int ackCode = ackPreRefill.PATCH("{\"feeder_refill_command\":false}");
-      ackPreRefill.end();
+      int ackCode = -1;
+      {
+        WiFiClientSecure ackClient;
+        HTTPClient ackPreRefill;
+        if (beginSupabaseHttp(ackClient, ackPreRefill, filterEndpoint, 8000)) {
+          ackPreRefill.addHeader("Content-Type", "application/json");
+          ackCode = ackPreRefill.PATCH("{\"feeder_refill_command\":false}");
+          ackPreRefill.end();
+        }
+      }
       if (ackCode >= 200 && ackCode < 300) {
         alignFeederToBarrier(false);
       }
     }
     if (preBody.indexOf("\"feeder_confirm_refill_command\":true") >= 0 || preBody.indexOf("\"feeder_confirm_refill_command\": true") >= 0) {
-      HTTPClient ackPreConfirm;
-      ackPreConfirm.setTimeout(2500);
-      ackPreConfirm.begin(filterEndpoint);
-      ackPreConfirm.addHeader("Content-Type", "application/json");
-      ackPreConfirm.addHeader("apikey", SUPABASE_KEY);
-      ackPreConfirm.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
-      int ackCode = ackPreConfirm.PATCH("{\"feeder_confirm_refill_command\":false}");
-      ackPreConfirm.end();
+      int ackCode = -1;
+      {
+        WiFiClientSecure ackClient;
+        HTTPClient ackPreConfirm;
+        if (beginSupabaseHttp(ackClient, ackPreConfirm, filterEndpoint, 8000)) {
+          ackPreConfirm.addHeader("Content-Type", "application/json");
+          ackCode = ackPreConfirm.PATCH("{\"feeder_confirm_refill_command\":false}");
+          ackPreConfirm.end();
+        }
+      }
       if (ackCode >= 200 && ackCode < 300) {
         confirmFeederRefill();
       }
     }
     if (preBody.indexOf("\"wifi_setup_command\":true") >= 0 || preBody.indexOf("\"wifi_setup_command\": true") >= 0) {
-      HTTPClient ackPreWifi;
-      ackPreWifi.setTimeout(2500);
-      ackPreWifi.begin(filterEndpoint);
-      ackPreWifi.addHeader("Content-Type", "application/json");
-      ackPreWifi.addHeader("apikey", SUPABASE_KEY);
-      ackPreWifi.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
-      int ackCode = ackPreWifi.PATCH("{\"wifi_setup_command\":false}");
-      ackPreWifi.end();
+      int ackCode = -1;
+      {
+        WiFiClientSecure ackClient;
+        HTTPClient ackPreWifi;
+        if (beginSupabaseHttp(ackClient, ackPreWifi, filterEndpoint, 8000)) {
+          ackPreWifi.addHeader("Content-Type", "application/json");
+          ackCode = ackPreWifi.PATCH("{\"wifi_setup_command\":false}");
+          ackPreWifi.end();
+        }
+      }
       if (ackCode >= 200 && ackCode < 300) {
         Serial.println("\n[NETUNO] >>> Comando recebido do site: Abrindo Ponto de Acesso NETUNO-SETUP (10.0.0.1)...");
-        http.end();
         startConfigPortalAP();
         return;
       }
     }
   }
-  http.end();
-
-  http.begin(upsertEndpoint);
-  http.addHeader("Content-Type", "application/json");
-  http.addHeader("apikey", SUPABASE_KEY);
-  http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
-  http.addHeader("Prefer", "resolution=merge-duplicates,return=representation");
 
   String nowIso = getRtcIsoString();
   String basePayload = "{\"device_id\":\"" + jsonEscape(WiFi.macAddress()) + "\","
@@ -1742,31 +1763,53 @@ void syncStatusWithSupabase() {
                         ",\"feeder_on_barrier\":" + String(feederOnBarrier ? "true" : "false") + "}")
                      : (basePayload + "}");
 
-  int httpCode = http.POST(payload);
+  int httpCode = -1;
+  String response = "";
+  String errBody = "";
+
+  {
+    WiFiClientSecure postClient;
+    HTTPClient postHttp;
+    if (beginSupabaseHttp(postClient, postHttp, upsertEndpoint, 8000)) {
+      postHttp.addHeader("Content-Type", "application/json");
+      postHttp.addHeader("Prefer", "resolution=merge-duplicates,return=representation");
+      httpCode = postHttp.POST(payload);
+      if (httpCode >= 200 && httpCode < 300) {
+        response = postHttp.getString();
+      } else if (httpCode > 0) {
+        errBody = postHttp.getString();
+      }
+      postHttp.end();
+    }
+  }
 
   // Fallback automático: caso colunas novas ainda não existam ou falte índice UNIQUE no banco
   if (httpCode == 400) {
-    String errBody = http.getString();
     Serial.printf("[SUPABASE] Aviso HTTP 400 no POST: %s -> Usando fallback...\n", errBody.c_str());
     if (errBody.indexOf("feeder_") >= 0 && feederColsSupported) {
       feederColsSupported = false;
       payload = basePayload + "}";
       Serial.println("[SUPABASE] Execute supabase/schema.sql para habilitar colunas do alimentador no banco.");
     }
-    http.end();
 
-    http.begin(filterEndpoint);
-    http.addHeader("Content-Type", "application/json");
-    http.addHeader("apikey", SUPABASE_KEY);
-    http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
-    http.addHeader("Prefer", "return=representation");
-    httpCode = http.PATCH(payload);
+    WiFiClientSecure patchClient;
+    HTTPClient patchHttp;
+    if (beginSupabaseHttp(patchClient, patchHttp, filterEndpoint, 8000)) {
+      patchHttp.addHeader("Content-Type", "application/json");
+      patchHttp.addHeader("Prefer", "return=representation");
+      httpCode = patchHttp.PATCH(payload);
+      if (httpCode >= 200 && httpCode < 300) {
+        response = patchHttp.getString();
+      } else if (httpCode > 0) {
+        errBody = patchHttp.getString();
+      }
+      patchHttp.end();
+    }
   }
 
   if (httpCode >= 200 && httpCode < 300) {
     httpFailCount = 0;
     passwordUpdatedInPortal = false;
-    String response = http.getString();
 
     // Sincroniza modo e estado da bomba (GPIO 23) conforme comando salvo no Supabase
     String respPumpMode = extractJsonStringField(response, "pump_mode");
@@ -1791,21 +1834,27 @@ void syncStatusWithSupabase() {
     // Caso tenha chegado pedido de sincronização do RTC durante a requisição
     if (response.indexOf("\"rtc_set_command\":true") >= 0 || response.indexOf("\"rtc_set_command\": true") >= 0) {
       syncRtcWithNtpOrIso(response);
+      WiFiClientSecure ackClient;
       HTTPClient ack;
-      ack.setTimeout(2500);
-      ack.begin(filterEndpoint);
-      ack.addHeader("Content-Type", "application/json");
-      ack.addHeader("apikey", SUPABASE_KEY);
-      ack.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
-      ack.PATCH("{\"rtc_set_command\":false}");
-      ack.end();
+      if (beginSupabaseHttp(ackClient, ack, filterEndpoint, 8000)) {
+        ack.addHeader("Content-Type", "application/json");
+        ack.PATCH("{\"rtc_set_command\":false}");
+        ack.end();
+      }
     }
   } else {
     httpFailCount++;
-    String errBody = http.getString();
-    Serial.printf("[SUPABASE] Falha HTTP %d (Tentativa %d/5): %s\n", httpCode, httpFailCount, errBody.c_str());
+    if (httpCode < 0) {
+      Serial.printf("[SUPABASE] Falha HTTP %d (%s) (Tentativa %d/5) | WiFi: %s (%d dBm)\n",
+                    httpCode,
+                    HTTPClient::errorToString(httpCode).c_str(),
+                    httpFailCount,
+                    WiFi.SSID().c_str(),
+                    WiFi.RSSI());
+    } else {
+      Serial.printf("[SUPABASE] Falha HTTP %d (Tentativa %d/5): %s\n", httpCode, httpFailCount, errBody.c_str());
+    }
   }
-  http.end();
 }
 
 // Baixa os horários programados de alimentação da tabela feed_schedules no Supabase
@@ -1817,11 +1866,9 @@ void syncSchedulesFromSupabase() {
   String endpoint = String(SUPABASE_URL) + "/rest/v1/feed_schedules?device_username=ilike." +
                     urlEncodeValue(activeUser) + "&select=time,portion,enabled&order=time.asc";
 
+  WiFiClientSecure client;
   HTTPClient http;
-  http.setTimeout(4000);
-  http.begin(endpoint);
-  http.addHeader("apikey", SUPABASE_KEY);
-  http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
+  if (!beginSupabaseHttp(client, http, endpoint, 8000)) return;
 
   int code = http.GET();
   if (code >= 200 && code < 300) {
@@ -1873,13 +1920,14 @@ void sendLogToSupabase() {
     return;
   }
 
+  WiFiClientSecure client;
   HTTPClient http;
-  http.setTimeout(4500);
   String endpoint = String(SUPABASE_URL) + "/rest/v1/telemetry_logs";
-  http.begin(endpoint);
+  if (!beginSupabaseHttp(client, http, endpoint, 8000)) {
+    enqueueOfflineReading();
+    return;
+  }
   http.addHeader("Content-Type", "application/json");
-  http.addHeader("apikey", SUPABASE_KEY);
-  http.addHeader("Authorization", String("Bearer ") + SUPABASE_KEY);
 
   String activeUser = deviceUsername.length() > 0 ? deviceUsername : String("admin");
   String message = "Água: " + String(waterLevelPct) + "% • Temp: " + String(temperatureC, 1) + " °C";
