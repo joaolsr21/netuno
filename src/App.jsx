@@ -2612,8 +2612,8 @@ export default function App() {
             <div className="col-span-2 sm:col-span-1 clean-kpi rounded-2xl p-2.5 lg:px-3.5 lg:py-2.5 flex flex-col justify-between gap-1.5 group">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-sky-200/65">
+                  <div className="flex items-center gap-1.5 flex-nowrap">
+                    <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-sky-200/65 truncate">
                       Bomba de Oxigênio
                     </span>
                     <button
@@ -2623,7 +2623,7 @@ export default function App() {
                         setWizardStep(7);
                         setActiveTab('setup');
                       }}
-                      className="text-[10px] font-semibold text-sky-300 hover:text-white underline underline-offset-2 ml-auto sm:ml-0"
+                      className="text-[10px] font-semibold text-sky-300 hover:text-white underline underline-offset-2 whitespace-nowrap shrink-0 ml-auto sm:ml-0"
                     >
                       Configurar ›
                     </button>
@@ -2673,12 +2673,12 @@ export default function App() {
             <div className="col-span-2 sm:col-span-1 clean-kpi rounded-2xl p-2.5 lg:px-3.5 lg:py-2.5 flex flex-col justify-between gap-1.5 group">
               <div className="flex items-start justify-between gap-2">
                 <div className="min-w-0 flex-1">
-                  <div className="flex items-center gap-1.5 flex-wrap">
-                    <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-sky-200/65">
+                  <div className="flex items-center gap-1 flex-nowrap min-w-0">
+                    <span className="text-[10px] sm:text-[11px] font-medium uppercase tracking-wider text-sky-200/65 truncate">
                       Alimentador
                     </span>
                     <span
-                      className={`text-[10px] font-mono-code font-bold px-1.5 py-0.5 rounded-md border ${feederStatus.bg} ${feederStatus.color}`}
+                      className={`text-[10px] font-mono-code font-bold px-1.5 py-0.5 rounded-md border whitespace-nowrap shrink-0 ${feederStatus.bg} ${feederStatus.color}`}
                     >
                       {feederGramsLeft}g • {feederCompartmentsLeft}/12
                     </span>
@@ -2689,7 +2689,7 @@ export default function App() {
                         setWizardStep(8);
                         setActiveTab('setup');
                       }}
-                      className="text-[10px] font-semibold text-sky-300 hover:text-white underline underline-offset-2 ml-auto sm:ml-0"
+                      className="text-[10px] font-semibold text-sky-300 hover:text-white underline underline-offset-2 whitespace-nowrap shrink-0 ml-auto sm:ml-0"
                     >
                       Horários ›
                     </button>
