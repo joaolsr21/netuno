@@ -1059,13 +1059,11 @@ void updateLCD() {
     int gramsLeft = feederCompartmentsLeft * GRAMS_PER_DOSE;
     snprintf(line0, sizeof(line0), "Racao:%2dg %2d/12 ", gramsLeft, feederCompartmentsLeft);
     if (feederCompartmentsLeft <= 0) {
-      snprintf(line1, sizeof(line1), feederOnBarrier ? "Barreira: Reab. " : "VAZIO! Reabast. ");
+      snprintf(line1, sizeof(line1), "VAZIO! Reabast. ");
     } else if (feederCompartmentsLeft <= FEEDER_CRITICAL_ALERT_COMPS) {
       snprintf(line1, sizeof(line1), "CRITICO! Pouca  ");
     } else if (feederCompartmentsLeft <= FEEDER_LOW_ALERT_COMPS) {
       snprintf(line1, sizeof(line1), "AVISO: Racao Bx ");
-    } else if (feederOnBarrier) {
-      snprintf(line1, sizeof(line1), "Barreira: OK    ");
     } else {
       snprintf(line1, sizeof(line1), "Estoque: OK     ");
     }
@@ -1403,7 +1401,7 @@ void alignFeederToBarrier(bool autoFromEmpty) {
       lcd.setCursor(0, 0);
       lcd.print("RACAO ACABOU!   ");
       lcd.setCursor(0, 1);
-      lcd.print("Travando furo...");
+      lcd.print("Reabastecer...  ");
     }
   } else {
     Serial.println("[ALIMENTADOR] Alinhando BARREIRA no furo (170 passos) para reabastecimento...");
@@ -1411,7 +1409,7 @@ void alignFeederToBarrier(bool autoFromEmpty) {
       lcd.setCursor(0, 0);
       lcd.print("MODO REABASTECER");
       lcd.setCursor(0, 1);
-      lcd.print("Fechando furo...");
+      lcd.print("Preparando...   ");
     }
   }
 
@@ -1424,15 +1422,15 @@ void alignFeederToBarrier(bool autoFromEmpty) {
 
   if (!apPortalActive) {
     lcd.setCursor(0, 0);
-    lcd.print(autoFromEmpty ? "BARREIRA TRAVADA" : "BARREIRA NO FURO");
+    lcd.print(autoFromEmpty ? "RACAO ACABOU!   " : "MODO REABASTECER");
     lcd.setCursor(0, 1);
-    lcd.print(autoFromEmpty ? "Aliment. Parada " : "Pode reabastecer");
+    lcd.print(autoFromEmpty ? "Reabasteca 36g  " : "Pode reabastecer");
     delay(800);
   }
 
   updateLCD();
   if (!autoFromEmpty) {
-    sendFeederEventLog("Modo Reabastecer ativado: barreira posicionada tampando o furo.");
+    sendFeederEventLog("Modo Reabastecer ativado: alimentador pronto para reabastecimento.");
   }
 }
 
@@ -1477,7 +1475,7 @@ void dispenseFoodNow(const String& portionLabel, const String& triggerReason) {
       lcd.setCursor(0, 0);
       lcd.print("SEM COMIDA! 0/12");
       lcd.setCursor(0, 1);
-      lcd.print("Barreira Travada");
+      lcd.print("Reabasteca 36g  ");
       delay(1200);
     }
     updateLCD();

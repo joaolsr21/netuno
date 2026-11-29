@@ -2479,7 +2479,7 @@ export default function App() {
           <div>
             <div className="font-bold text-white">Comida Abastecida (36g • 12/12)!</div>
             <p className="text-sky-200/80 text-[11px]">
-              Alimentador cheio e motor de passo alinhado na barreira pronto para começar um novo ciclo.
+              Alimentador cheio e pronto para começar um novo ciclo.
             </p>
           </div>
         </div>
@@ -2535,31 +2535,18 @@ export default function App() {
                 <p className="text-[11px] text-white/75 mt-0.5 lg:hidden 2xl:block">
                   {feederCompartmentsLeft <= 0
                     ? 'A alimentação manual e programada foi parada.'
-                    : feederOnBarrier
-                    ? 'A barreira já está tampando o furo. Se completar os 12 compartimentos (36g), clique em Abastecer Comida.'
-                    : 'Programe o reabastecimento: ao zerar, a barreira fecha o furo automaticamente, ou clique para alinhar antes.'}
+                    : 'Programe o reabastecimento: quando completar os 12 compartimentos (36g), clique em Abastecer Comida.'}
                 </p>
               </div>
             </div>
             <div className="flex items-center gap-2 shrink-0">
-              {feederOnBarrier || feederCompartmentsLeft <= 0 ? (
-                <button
-                  type="button"
-                  onClick={handleConfirmFeederRefill}
-                  className="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition-all active:scale-95"
-                >
-                  Abastecer Comida (36g)
-                </button>
-              ) : (
-                <button
-                  type="button"
-                  onClick={handleAlignFeederBarrier}
-                  disabled={feederRefillPending}
-                  className="px-3.5 py-1.5 rounded-xl bg-white/15 hover:bg-white/25 text-white text-xs font-bold border border-white/20 transition-all active:scale-95 disabled:opacity-50"
-                >
-                  {feederRefillPending ? 'Alinhando Barreira...' : 'Posicionar Barreira'}
-                </button>
-              )}
+              <button
+                type="button"
+                onClick={handleConfirmFeederRefill}
+                className="px-3.5 py-1.5 rounded-xl bg-emerald-500 hover:bg-emerald-400 text-slate-950 text-xs font-extrabold transition-all active:scale-95"
+              >
+                Abastecer Comida (36g)
+              </button>
             </div>
           </div>
         )}
@@ -3681,8 +3668,8 @@ export default function App() {
                           }`}
                           title={
                             feederOnBarrier
-                              ? 'Barreira alinhada tampando o furo'
-                              : 'Compartimento posicionado no furo'
+                              ? 'Alimentador pronto'
+                              : 'Em operação'
                           }
                         />
                       </div>
@@ -3710,8 +3697,6 @@ export default function App() {
                           >
                             {feederCompartmentsLeft <= FEEDER_LOW_ALERT_COMPS
                               ? 'Acabando!'
-                              : feederOnBarrier
-                              ? 'Barreira'
                               : `${feederPct}%`}
                           </span>
                         </div>
