@@ -203,7 +203,12 @@ unsigned long lastHistoryLogMs    = 0;
 unsigned long lastWifiAttemptMs   = 0;
 unsigned long connectStartMs      = 0;
 unsigned long apPortalStartMs     = 0;
-int           lcdScreen           = 0; // 0 = Nível/Temp | 1 = Data/Hora e Próx. | 2 = Ração Restante
+int           lcdScreen           = 0; // 0 = Tela Principal (Personalizavel) | 1 = Data/Hora e Prox. | 2 = Racao Restante
+bool          lcdCarousel         = true;
+String        lcdLine1Mode        = "water_pct";
+String        lcdLine2Mode        = "temp_c";
+String        lcdCustomText       = "NETUNO AQUARIO";
+String        lcdConfigRaw        = "1|water_pct|temp_c|NETUNO AQUARIO";
 bool          schedulesSyncedOnce = false;
 bool          feederColsSupported = true; // Fallback automático se colunas novas ainda não existirem no banco
 
@@ -346,6 +351,69 @@ void loadPumpConfigFromNVS() {
   parseAndApplyPumpMode(savedRaw, 45, true);
   pumpPhaseStartMs = millis();
   lastPumpSchedWindow = -1;
+}
+
+void saveLcdConfigToNVS() {
+  prefs.begin("netuno_lcd", false);
+  prefs.putString("cfg_raw", lcdConfigRaw);
+  prefs.end();
+}
+
+void parseAndApplyLcdConfig(const String& raw, bool fromBoot) {
+  String clean = raw;
+  clean.trim();
+  if (clean.length() == 0) return;
+
+  int p1 = clean.indexOf('|');
+  int p2 = (p1 >= 0) ? clean.indexOf('|', p1 + 1) : -1;
+  int p3 = (p2 >= 0) ? clean.indexOf('|', p2 + 1) : -1;
+  if (p1 < 0 || p2 < 0) return;
+
+  bool nextCarousel = (clean.substring(0, p1) != "0");
+  String nextL1 = clean.substring(p1 + 1, p2);
+  String nextL2 = (p3 >= 0) ? clean.substring(p2 + 1, p3) : clean.substring(p2 + 1);
+  String nextCustom = (p3 >= 0) ? clean.substring(p3 + 1) : String("NETUNO AQUARIO");
+  nextCustom.toUpperCase();
+  if (nextCustom.length() > 16) nextCustom = nextCustom.substring(0, 16);
+  if (nextCustom.length() == 0) nextCustom = "NETUNO AQUARIO";
+
+  bool changed = (clean != lcdConfigRaw);
+  lcdConfigRaw = clean;
+  lcdCarousel = nextCarousel;
+  lcdLine1Mode = nextL1;
+  lcdLine2Mode = nextL2;
+  lcdCustomText = nextCustom;
+  if (!lcdCarousel) lcdScreen = 0;
+
+  if (!fromBoot && changed) {
+    saveLcdConfigToNVS();
+    Serial.printf("[LCD] Config atualizada: Carrossel=%s | L1=%s | L2=%s | Texto=\"%s\"\n",
+                  lcdCarousel ? "ON" : "OFF",
+                  lcdLine1Mode.c_str(),
+                  lcdLine2Mode.c_str(),
+                  lcdCustomText.c_str());
+  }
+}
+
+void loadLcdConfigFromNVS() {
+  prefs.begin("netuno_lcd", true);
+  String savedLcd = prefs.getString("cfg_raw", "1|water_pct|temp_c|NETUNO AQUARIO");
+  prefs.end();
+  parseAndApplyLcdConfig(savedLcd, true);
+}
+
+void parseAndApplyDbModeAndLcd(const String& raw, int fallbackCycleOn, bool fromBoot) {
+  int lcdIdx = raw.indexOf("~lcd|");
+  String pumpPart = (lcdIdx >= 0) ? raw.substring(0, lcdIdx) : raw;
+  if (pumpPart.length() > 0 && pumpPart != pumpModeRaw) {
+    parseAndApplyPumpMode(pumpPart, fallbackCycleOn, fromBoot);
+  }
+  if (lcdIdx >= 0) {
+    String lcdPart = raw.substring(lcdIdx + 5);
+    if (lcdPart.length() > 0 && lcdPart != lcdConfigRaw) {
+      parseAndApplyLcdConfig(lcdPart, fromBoot);
+    }
+  }
 }
 
 // ============================================================================
@@ -1046,38 +1114,65 @@ int findNextScheduleIndex() {
   return (bestAfterIdx >= 0) ? bestAfterIdx : earliestIdx;
 }
 
+void formatLcd16Line(const String& mode, char* outBuf) {
+  if (mode == "water_pct") {
+    snprintf(outBuf, 17, "Nivel Agua: %3d%%", waterLevelPct);
+  } else if (mode == "volume_liters") {
+    snprintf(outBuf, 17, "Volume: %5.2f L ", waterVolumeL);
+  } else if (mode == "custom_title") {
+    snprintf(outBuf, 17, "%-16s", lcdCustomText.c_str());
+  } else if (mode == "temp_c") {
+    snprintf(outBuf, 17, "Temp: %5.1f %cC  ", temperatureC, (char)223);
+  } else if (mode == "pump_status") {
+    snprintf(outBuf, 17, "Bomba: %-9s", pumpRelayOn ? "Ligada" : "Deslig.");
+  } else if (mode == "next_feed") {
+    int nextIdx = findNextScheduleIndex();
+    if (nextIdx >= 0) {
+      int nextGrams = parsePortionGrams(feedSchedules[nextIdx].portion);
+      snprintf(outBuf, 17, "Prox: %02d:%02d %2dg ",
+               feedSchedules[nextIdx].hour, feedSchedules[nextIdx].minute, nextGrams);
+    } else {
+      snprintf(outBuf, 17, "Prox: --:--     ");
+    }
+  } else if (mode == "rtc_datetime") {
+    snprintf(outBuf, 17, "%02d/%02d  %02d:%02d:%02d ",
+             rtcDay, rtcMonth, rtcHour, rtcMinute, rtcSecond);
+  } else if (mode == "rtc_time") {
+    snprintf(outBuf, 17, "Hora: %02d:%02d:%02d  ", rtcHour, rtcMinute, rtcSecond);
+  } else if (mode == "feeder_stock") {
+    int gramsLeft = feederCompartmentsLeft * GRAMS_PER_DOSE;
+    snprintf(outBuf, 17, "Racao:%2dg %2d/12 ", gramsLeft, feederCompartmentsLeft);
+  } else if (mode == "feeder_alert") {
+    if (feederCompartmentsLeft <= 0) {
+      snprintf(outBuf, 17, "VAZIO! Reabast. ");
+    } else if (feederCompartmentsLeft <= FEEDER_CRITICAL_ALERT_COMPS) {
+      snprintf(outBuf, 17, "CRITICO! Pouca  ");
+    } else if (feederCompartmentsLeft <= FEEDER_LOW_ALERT_COMPS) {
+      snprintf(outBuf, 17, "AVISO: Racao Bx ");
+    } else {
+      snprintf(outBuf, 17, "Estoque: OK     ");
+    }
+  } else {
+    snprintf(outBuf, 17, "NETUNO AQUARIO  ");
+  }
+}
+
 void updateLCD() {
   if (apPortalActive) return; // Mantém mensagem do Portal AP visível quando ativo
 
   char line0[17];
   char line1[17];
+  int activeScreen = lcdCarousel ? lcdScreen : 0;
 
-  if (lcdScreen == 0) {
-    snprintf(line0, sizeof(line0), "Nivel Agua: %3d%%", waterLevelPct);
-    snprintf(line1, sizeof(line1), "Temp: %5.1f %cC  ", temperatureC, (char)223);
-  } else if (lcdScreen == 1) {
-    snprintf(line0, sizeof(line0), "%02d/%02d  %02d:%02d:%02d ",
-             rtcDay, rtcMonth, rtcHour, rtcMinute, rtcSecond);
-    int nextIdx = findNextScheduleIndex();
-    if (nextIdx >= 0) {
-      int nextGrams = parsePortionGrams(feedSchedules[nextIdx].portion);
-      snprintf(line1, sizeof(line1), "Prox: %02d:%02d %2dg ",
-               feedSchedules[nextIdx].hour, feedSchedules[nextIdx].minute, nextGrams);
-    } else {
-      snprintf(line1, sizeof(line1), "Prox: --:--     ");
-    }
+  if (activeScreen == 0) {
+    formatLcd16Line(lcdLine1Mode, line0);
+    formatLcd16Line(lcdLine2Mode, line1);
+  } else if (activeScreen == 1) {
+    formatLcd16Line("rtc_datetime", line0);
+    formatLcd16Line("next_feed", line1);
   } else {
-    int gramsLeft = feederCompartmentsLeft * GRAMS_PER_DOSE;
-    snprintf(line0, sizeof(line0), "Racao:%2dg %2d/12 ", gramsLeft, feederCompartmentsLeft);
-    if (feederCompartmentsLeft <= 0) {
-      snprintf(line1, sizeof(line1), "VAZIO! Reabast. ");
-    } else if (feederCompartmentsLeft <= FEEDER_CRITICAL_ALERT_COMPS) {
-      snprintf(line1, sizeof(line1), "CRITICO! Pouca  ");
-    } else if (feederCompartmentsLeft <= FEEDER_LOW_ALERT_COMPS) {
-      snprintf(line1, sizeof(line1), "AVISO: Racao Bx ");
-    } else {
-      snprintf(line1, sizeof(line1), "Estoque: OK     ");
-    }
+    formatLcd16Line("feeder_stock", line0);
+    formatLcd16Line("feeder_alert", line1);
   }
 
   lcd.setCursor(0, 0);
@@ -1652,8 +1747,8 @@ void syncStatusWithSupabase() {
     }
     String dbPumpMode = extractJsonStringField(preBody, "pump_mode");
     int dbPumpCycleMin = extractJsonIntField(preBody, "pump_cycle_minutes", pumpCycleOnMin);
-    if (dbPumpMode.length() > 0 && dbPumpMode != pumpModeRaw) {
-      parseAndApplyPumpMode(dbPumpMode, dbPumpCycleMin, false);
+    if (dbPumpMode.length() > 0) {
+      parseAndApplyDbModeAndLcd(dbPumpMode, dbPumpCycleMin, false);
     }
     if (preBody.indexOf("\"pump_relay_on\":false") >= 0 || preBody.indexOf("\"pump_relay_on\": false") >= 0) {
       if (pumpRelayOn) {
@@ -1811,11 +1906,11 @@ void syncStatusWithSupabase() {
     httpFailCount = 0;
     passwordUpdatedInPortal = false;
 
-    // Sincroniza modo e estado da bomba (GPIO 23) conforme comando salvo no Supabase
+    // Sincroniza modo/estado da bomba (GPIO 23) e configurações do Display LCD conforme salvo no Supabase
     String respPumpMode = extractJsonStringField(response, "pump_mode");
     int respPumpCycleMin = extractJsonIntField(response, "pump_cycle_minutes", pumpCycleOnMin);
-    if (respPumpMode.length() > 0 && respPumpMode != pumpModeRaw) {
-      parseAndApplyPumpMode(respPumpMode, respPumpCycleMin, false);
+    if (respPumpMode.length() > 0) {
+      parseAndApplyDbModeAndLcd(respPumpMode, respPumpCycleMin, false);
     }
     if (response.indexOf("\"pump_relay_on\":false") >= 0 || response.indexOf("\"pump_relay_on\": false") >= 0) {
       if (pumpRelayOn) {
@@ -1998,6 +2093,7 @@ void setup() {
   WiFi.onEvent(onWiFiEvent);
   loadSavedNetworksFromNVS();
   loadFeederStateFromNVS();
+  loadLcdConfigFromNVS();
 
   // Faz a primeira leitura imediata dos sensores antes mesmo do Wi-Fi conectar
   readWaterLevel();
@@ -2021,11 +2117,15 @@ void loop() {
   // 2b. Executa automação da bomba de oxigênio (ciclo de tempo, horário programado e corte de segurança)
   checkPumpAutomation();
 
-  // 3. Alterna entre Tela 0 (Nível/Temp), Tela 1 (Data/Hora + Próx.) e Tela 2 (Ração Restante) a cada 3 segundos
-  if (now - lastLcdToggleMs >= 3000) {
-    lastLcdToggleMs = now;
-    lcdScreen = (lcdScreen + 1) % 3;
-    updateLCD();
+  // 3. Alterna entre Tela 0 (Principal/Personalizável), Tela 1 (Data/Hora + Próx.) e Tela 2 (Ração Restante) a cada 3 segundos
+  if (lcdCarousel) {
+    if (now - lastLcdToggleMs >= 3000) {
+      lastLcdToggleMs = now;
+      lcdScreen = (lcdScreen + 1) % 3;
+      updateLCD();
+    }
+  } else {
+    lcdScreen = 0;
   }
 
   // 4. Leitura contínua dos sensores e Display LCD a cada 3 segundos (nunca trava se o Wi-Fi cair)

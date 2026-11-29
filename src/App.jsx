@@ -139,10 +139,50 @@ const normalizePumpHHMM = (value, fallback = '08:00') => {
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`;
 };
 
+const sanitizeLcdCustomText = (value) =>
+  String(value ?? 'NETUNO AQUARIO')
+    .replace(/[~|"\r\n\\]/g, ' ')
+    .toUpperCase()
+    .slice(0, 16);
+
+const VALID_LCD_LINE1_MODES = [
+  'water_pct',
+  'volume_liters',
+  'rtc_datetime',
+  'rtc_time',
+  'feeder_stock',
+  'pump_status',
+  'custom_title',
+];
+
+const VALID_LCD_LINE2_MODES = [
+  'temp_c',
+  'next_feed',
+  'feeder_alert',
+  'rtc_time',
+  'pump_status',
+  'volume_liters',
+];
+
 const parsePumpModeString = (rawMode, fallbackCycleOn = 45, fallbackSafetyPct = 30) => {
   const safeOn = Math.max(1, Math.min(240, Number(fallbackCycleOn) || 45));
   const safeCutoff = Math.max(10, Math.min(50, Number(fallbackSafetyPct) || 30));
-  const raw = String(rawMode || '').trim();
+  const fullRaw = String(rawMode || '').trim();
+  const lcdSepIdx = fullRaw.indexOf('~lcd|');
+  const raw = lcdSepIdx >= 0 ? fullRaw.slice(0, lcdSepIdx).trim() : fullRaw;
+
+  let lcdFields = {};
+  if (lcdSepIdx >= 0) {
+    const lcdParts = fullRaw.slice(lcdSepIdx + 5).split('|');
+    const parsedL1 = VALID_LCD_LINE1_MODES.includes(lcdParts[1]) ? lcdParts[1] : 'water_pct';
+    const parsedL2 = VALID_LCD_LINE2_MODES.includes(lcdParts[2]) ? lcdParts[2] : 'temp_c';
+    lcdFields = {
+      lcdCarousel: lcdParts[0] !== '0',
+      lcdLine1Mode: parsedL1,
+      lcdLine2Mode: parsedL2,
+      lcdCustomText: sanitizeLcdCustomText(lcdParts.slice(3).join(' ') || 'NETUNO AQUARIO'),
+    };
+  }
 
   if (raw === 'manual') {
     return {
@@ -152,6 +192,7 @@ const parsePumpModeString = (rawMode, fallbackCycleOn = 45, fallbackSafetyPct = 
       pumpScheduleOn: '08:00',
       pumpScheduleOff: '22:00',
       pumpSafetyCutoffPct: safeCutoff,
+      ...lcdFields,
     };
   }
 
@@ -164,6 +205,7 @@ const parsePumpModeString = (rawMode, fallbackCycleOn = 45, fallbackSafetyPct = 
       pumpScheduleOn: normalizePumpHHMM(parts[1], '08:00'),
       pumpScheduleOff: normalizePumpHHMM(parts[2], '22:00'),
       pumpSafetyCutoffPct: Math.max(10, Math.min(50, Number(parts[3]) || safeCutoff)),
+      ...lcdFields,
     };
   }
 
@@ -176,6 +218,7 @@ const parsePumpModeString = (rawMode, fallbackCycleOn = 45, fallbackSafetyPct = 
       pumpScheduleOn: '08:00',
       pumpScheduleOff: '22:00',
       pumpSafetyCutoffPct: Math.max(10, Math.min(50, Number(parts[3]) || safeCutoff)),
+      ...lcdFields,
     };
   }
 
@@ -186,21 +229,32 @@ const parsePumpModeString = (rawMode, fallbackCycleOn = 45, fallbackSafetyPct = 
     pumpScheduleOn: '08:00',
     pumpScheduleOff: '22:00',
     pumpSafetyCutoffPct: safeCutoff,
+    ...lcdFields,
   };
 };
 
 const serializePumpModeString = (cfg) => {
   const safety = Math.max(10, Math.min(50, Number(cfg.pumpSafetyCutoffPct) || 30));
-  if (cfg.pumpMode === 'manual') return 'manual';
-  if (cfg.pumpMode === 'schedule') {
-    return `schedule|${normalizePumpHHMM(cfg.pumpScheduleOn, '08:00')}|${normalizePumpHHMM(
+  let pumpPart = '';
+  if (cfg.pumpMode === 'manual') {
+    pumpPart = 'manual';
+  } else if (cfg.pumpMode === 'schedule') {
+    pumpPart = `schedule|${normalizePumpHHMM(cfg.pumpScheduleOn, '08:00')}|${normalizePumpHHMM(
       cfg.pumpScheduleOff,
       '22:00'
     )}|${safety}`;
+  } else {
+    const onMin = Math.max(1, Math.min(240, Number(cfg.pumpCycleOnMin) || 45));
+    const offMin = Math.max(1, Math.min(240, Number(cfg.pumpCycleOffMin) || 15));
+    pumpPart = `cycle|${onMin}|${offMin}|${safety}`;
   }
-  const onMin = Math.max(1, Math.min(240, Number(cfg.pumpCycleOnMin) || 45));
-  const offMin = Math.max(1, Math.min(240, Number(cfg.pumpCycleOffMin) || 15));
-  return `cycle|${onMin}|${offMin}|${safety}`;
+
+  const l1 = VALID_LCD_LINE1_MODES.includes(cfg.lcdLine1Mode) ? cfg.lcdLine1Mode : 'water_pct';
+  const l2 = VALID_LCD_LINE2_MODES.includes(cfg.lcdLine2Mode) ? cfg.lcdLine2Mode : 'temp_c';
+  const customTxt = sanitizeLcdCustomText(cfg.lcdCustomText || 'NETUNO AQUARIO');
+  const carouselFlag = cfg.lcdCarousel !== false ? '1' : '0';
+
+  return `${pumpPart}~lcd|${carouselFlag}|${l1}|${l2}|${customTxt}`;
 };
 
 const isWithinPumpSchedule = (currentHHMM, onHHMM, offHHMM) => {
@@ -232,9 +286,9 @@ const DEFAULT_CONFIG = {
   maxAlertLevelPct: 95,
   tempMinC: 22,
   tempMaxC: 29,
-  lcdLine1Mode: 'water_pct', // 'water_pct' | 'volume_liters' | 'custom_title'
-  lcdLine2Mode: 'temp_c', // 'temp_c' | 'pump_status' | 'next_feed'
-  lcdCarousel: false,
+  lcdLine1Mode: 'water_pct', // 'water_pct' | 'volume_liters' | 'rtc_datetime' | 'rtc_time' | 'feeder_stock' | 'pump_status' | 'custom_title'
+  lcdLine2Mode: 'temp_c', // 'temp_c' | 'next_feed' | 'feeder_alert' | 'rtc_time' | 'pump_status' | 'volume_liters'
+  lcdCarousel: true,
   lcdCustomText: 'NETUNO AQUARIO',
   pumpMode: 'cycle', // 'cycle' | 'schedule' | 'manual'
   pumpCycleOnMin: 45,
@@ -575,16 +629,16 @@ export default function App() {
     year: 'numeric',
   });
 
-  // Alternância do carrossel do LCD quando ativado
+  // Alternância das 3 telas do LCD a cada 3 segundos (espelhando exatamente o LCD físico do ESP32)
   useEffect(() => {
-    const activeCfg = activeTab === 'setup' ? draftConfig : config;
-    if (!activeCfg.lcdCarousel) {
+    const currentCfg = activeTab === 'setup' ? draftConfig : config;
+    if (!currentCfg.lcdCarousel) {
       setCarouselTick(0);
       return;
     }
     const timer = setInterval(() => {
-      setCarouselTick((prev) => (prev + 1) % 2);
-    }, 4000);
+      setCarouselTick((prev) => (prev + 1) % 3);
+    }, 3000);
     return () => clearInterval(timer);
   }, [activeTab, config.lcdCarousel, draftConfig.lcdCarousel]);
 
@@ -965,54 +1019,58 @@ export default function App() {
     startFeedingAnimation,
   ]);
 
-  // Formata linha de 16 caracteres para o Display LCD
+  // Formata linha de 16 caracteres para o Display LCD (padrão idêntico ao LCD físico do ESP32)
   const formatLcdLine = (mode, cfg) => {
-    const previewPct = waterLevelPct !== null ? waterLevelPct : 85;
+    const previewPct = waterLevelPct !== null ? waterLevelPct : 0;
     const previewTemp = temperatureC !== null ? Number(temperatureC).toFixed(1) : '26.0';
     const previewVol =
       waterVolumeLiters !== null
         ? waterVolumeLiters
-        : ((TANK_LENGTH_CM * TANK_WIDTH_CM * (MAX_COLUMN_CM * 0.85)) / 1000).toFixed(1);
+        : ((TANK_LENGTH_CM * TANK_WIDTH_CM * (MAX_COLUMN_CM * 0.85)) / 1000).toFixed(2);
 
     switch (mode) {
       case 'water_pct':
-        return hasSensorData || activeTab === 'setup'
-          ? `Nivel Agua: ${String(previewPct).padStart(3, ' ')}%`.slice(0, 16).padEnd(16, ' ')
-          : 'Display LCD     ';
+        return `Nivel Agua: ${String(previewPct).padStart(3, ' ')}%`.slice(0, 16).padEnd(16, ' ');
       case 'volume_liters':
-        return hasSensorData || activeTab === 'setup'
-          ? `Volume: ${String(previewVol).padStart(5, ' ')} L`.slice(0, 16).padEnd(16, ' ')
-          : 'Display LCD     ';
+        return `Volume: ${String(previewVol).padStart(5, ' ')} L`.slice(0, 16).padEnd(16, ' ');
       case 'custom_title':
-        return String(cfg.lcdCustomText || 'NETUNO AQUARIO')
-          .toUpperCase()
-          .slice(0, 16)
-          .padEnd(16, ' ');
+        return sanitizeLcdCustomText(cfg.lcdCustomText || 'NETUNO AQUARIO').padEnd(16, ' ');
       case 'temp_c':
-        return temperatureC !== null || activeTab === 'setup'
-          ? `Temp: ${String(previewTemp).padStart(5, ' ')} C`.slice(0, 16).padEnd(16, ' ')
-          : 'Sem leituras    ';
+        return `Temp: ${String(previewTemp).padStart(5, ' ')} °C  `.slice(0, 16).padEnd(16, ' ');
       case 'pump_status':
         return `Bomba: ${pumpRelayOn ? 'Ligada  ' : 'Deslig. '}`.slice(0, 16).padEnd(16, ' ');
       case 'next_feed':
         return nextSchedule
-          ? `Comida: ${nextSchedule.time}`.slice(0, 16).padEnd(16, ' ')
-          : 'Comida: --:--   ';
+          ? `Prox: ${nextSchedule.time} ${String(parsePortionGrams(nextSchedule.portion)).padStart(2, ' ')}g `.slice(0, 16).padEnd(16, ' ')
+          : 'Prox: --:--     ';
+      case 'rtc_datetime':
+        return `${rtcDateFormatted.slice(0, 5)}  ${rtcTimeFormatted} `.slice(0, 16).padEnd(16, ' ');
       case 'rtc_time':
-        return `Hora: ${rtcTimeFormatted}`.slice(0, 16).padEnd(16, ' ');
+        return `Hora: ${rtcTimeFormatted}  `.slice(0, 16).padEnd(16, ' ');
+      case 'feeder_stock':
+        return `Racao:${String(feederGramsLeft).padStart(2, ' ')}g ${String(feederCompartmentsLeft).padStart(2, ' ')}/12 `.slice(0, 16).padEnd(16, ' ');
+      case 'feeder_alert':
+        if (feederCompartmentsLeft <= 0) return 'VAZIO! Reabast. ';
+        if (feederCompartmentsLeft <= FEEDER_CRITICAL_ALERT_COMPS) return 'CRITICO! Pouca  ';
+        if (feederCompartmentsLeft <= FEEDER_LOW_ALERT_COMPS) return 'AVISO: Racao Bx ';
+        return 'Estoque: OK     ';
       default:
-        return 'Display LCD     ';
+        return 'NETUNO AQUARIO  ';
     }
   };
 
   const lcdLine0 =
     activeCfg.lcdCarousel && carouselTick === 1
-      ? formatLcdLine('volume_liters', activeCfg)
+      ? formatLcdLine('rtc_datetime', activeCfg)
+      : activeCfg.lcdCarousel && carouselTick === 2
+      ? formatLcdLine('feeder_stock', activeCfg)
       : formatLcdLine(activeCfg.lcdLine1Mode, activeCfg);
 
   const lcdLine1 =
     activeCfg.lcdCarousel && carouselTick === 1
-      ? formatLcdLine('rtc_time', activeCfg)
+      ? formatLcdLine('next_feed', activeCfg)
+      : activeCfg.lcdCarousel && carouselTick === 2
+      ? formatLcdLine('feeder_alert', activeCfg)
       : formatLcdLine(activeCfg.lcdLine2Mode, activeCfg);
 
   const formatLogTime = (isoStr) => {
@@ -1820,6 +1878,14 @@ export default function App() {
       maxAlertLevelPct: rawMaxAlert,
       tempMinC: safeTempMin,
       tempMaxC: safeTempMax,
+      lcdLine1Mode: VALID_LCD_LINE1_MODES.includes(draftConfig.lcdLine1Mode)
+        ? draftConfig.lcdLine1Mode
+        : 'water_pct',
+      lcdLine2Mode: VALID_LCD_LINE2_MODES.includes(draftConfig.lcdLine2Mode)
+        ? draftConfig.lcdLine2Mode
+        : 'temp_c',
+      lcdCarousel: draftConfig.lcdCarousel !== false,
+      lcdCustomText: sanitizeLcdCustomText(draftConfig.lcdCustomText || 'NETUNO AQUARIO'),
       pumpMode: safePumpMode,
       pumpCycleOnMin: clampedCycleOn,
       pumpCycleOffMin: clampedCycleOff,
@@ -3837,7 +3903,7 @@ export default function App() {
                       <div className="min-w-0">
                         <h3 className="text-sm sm:text-base font-bold text-white leading-tight">Display LCD</h3>
                         <p className="text-[11px] text-sky-200/65 truncate">
-                          {activeCfg.lcdCarousel ? 'Alternância automática ativa' : 'Espelhamento em tempo real'}
+                          {activeCfg.lcdCarousel ? `Tela ${carouselTick + 1}/3 • Carrossel (3s)` : 'Tela fixa personalizada'}
                         </p>
                       </div>
                     </div>
@@ -4436,9 +4502,13 @@ export default function App() {
                     }`}
                   >
                     <div className="text-[11px] text-sky-300/80 mb-2 flex justify-between gap-2">
-                      <span>Prévia do Display LCD (16x2)</span>
-                      {draftConfig.lcdCarousel && (
-                        <span className="text-emerald-300 font-semibold">Carrossel Ativo (4s)</span>
+                      <span>Prévia do Display LCD (16x2 • Site e ESP32)</span>
+                      {draftConfig.lcdCarousel ? (
+                        <span className="text-emerald-300 font-semibold">
+                          Tela {carouselTick + 1}/3 • Carrossel (3s)
+                        </span>
+                      ) : (
+                        <span className="text-sky-300 font-semibold">Tela Fixa Personalizada</span>
                       )}
                     </div>
                     <div
@@ -4472,7 +4542,7 @@ export default function App() {
                   <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                     <div>
                       <label className="block text-xs font-semibold text-sky-200/80 mb-1">
-                        Linha 1 (Superior)
+                        Linha 1 (Tela Principal)
                       </label>
                       <select
                         value={draftConfig.lcdLine1Mode}
@@ -4483,14 +4553,17 @@ export default function App() {
                       >
                         <option value="water_pct">Nível da Água (%)</option>
                         <option value="volume_liters">Volume Atual (Litros)</option>
-                        <option value="rtc_time">Horário Atual (Internet / RTC)</option>
+                        <option value="rtc_datetime">Data e Hora (RTC)</option>
+                        <option value="rtc_time">Horário Atual (RTC)</option>
+                        <option value="feeder_stock">Estoque de Ração (g / 12)</option>
+                        <option value="pump_status">Status da Bomba</option>
                         <option value="custom_title">Texto Personalizado</option>
                       </select>
                     </div>
 
                     <div>
                       <label className="block text-xs font-semibold text-sky-200/80 mb-1">
-                        Linha 2 (Inferior)
+                        Linha 2 (Tela Principal)
                       </label>
                       <select
                         value={draftConfig.lcdLine2Mode}
@@ -4500,9 +4573,11 @@ export default function App() {
                         className="w-full bg-[#051923] border border-white/[0.1] rounded-xl px-3.5 py-2.5 text-sm text-white focus:outline-none focus:border-sky-400"
                       >
                         <option value="temp_c">Temperatura (°C)</option>
-                        <option value="rtc_time">Horário Atual (Internet / RTC)</option>
-                        <option value="pump_status">Status da Bomba (Ligada / Desligada)</option>
                         <option value="next_feed">Próximo Horário de Comida</option>
+                        <option value="feeder_alert">Status do Estoque de Ração</option>
+                        <option value="rtc_time">Horário Atual (RTC)</option>
+                        <option value="pump_status">Status da Bomba (Ligada / Desligada)</option>
+                        <option value="volume_liters">Volume Atual (Litros)</option>
                       </select>
                     </div>
 
@@ -4527,10 +4602,10 @@ export default function App() {
                     <div className="sm:col-span-2 bg-[#051923]/75 border border-white/[0.07] rounded-2xl p-4 flex items-center justify-between gap-3">
                       <div className="min-w-0">
                         <span className="text-sm font-bold text-white block">
-                          Alternar Telas Automaticamente (Carrossel)
+                          Alternar 3 Telas Automaticamente (Carrossel 3s)
                         </span>
                         <span className="text-xs text-sky-200/70">
-                          Alterna a cada 4 segundos entre Nível/Temperatura e Volume/Hora.
+                          Alterna entre sua Tela Principal, Data/Hora + Próx. Ração e Estoque. Desative para travar só na Tela Principal no site e no ESP32.
                         </span>
                       </div>
                       <button
